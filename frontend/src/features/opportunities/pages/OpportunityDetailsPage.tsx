@@ -138,7 +138,7 @@ export default function OpportunityDetailsPage() {
   }
 
   return (
-    <main className="container">
+    <main className="container opportunity-details-page">
       <button
         type="button"
         className="btn secondary opportunity-back-button"

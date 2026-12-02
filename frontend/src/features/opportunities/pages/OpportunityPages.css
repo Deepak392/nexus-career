@@ -37,3 +37,115 @@
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+
+
+/* Task 3: Dark-mode styling */
+
+/* Enabled primary buttons */
+:root[data-theme="dark"]
+:is(.opportunity-details-page, .opportunities-page)
+.btn:not(.secondary):not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--page-bg);
+}
+
+/* Primary button hover */
+:root[data-theme="dark"]
+:is(.opportunity-details-page, .opportunities-page)
+.btn:not(.secondary):not(:disabled):hover {
+  background: var(--text-strong);
+  border-color: var(--text-strong);
+  color: var(--page-bg);
+}
+
+/* Disabled buttons */
+:root[data-theme="dark"]
+:is(.opportunity-details-page, .opportunities-page)
+.btn:disabled {
+  background: var(--surface-alt);
+  border-color: var(--border-strong);
+  color: var(--text-muted);
+  opacity: 1;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Informational notices */
+:root[data-theme="dark"]
+.opportunity-details-page .notice {
+  background: var(--notice-bg);
+  color: var(--notice-text);
+  border-color: var(--border-strong);
+  border-left-color: var(--accent);
+}
+
+/* Error notices */
+:root[data-theme="dark"]
+.opportunity-details-page .notice.no {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  border-color: var(--danger-text);
+}
+
+:root[data-theme="dark"]
+.opportunity-details-page .notice.no a {
+  color: var(--danger-text);
+  text-decoration: underline;
+}
+
+/* Loading and request error states */
+:root[data-theme="dark"]
+:is(.opportunity-details-page, .opportunities-page)
+.state.error {
+  background: var(--surface);
+  color: var(--danger-text);
+  border-color: var(--danger-text);
+}
+
+/* Search and filter fields */
+:root[data-theme="dark"]
+.opportunities-page .search,
+:root[data-theme="dark"]
+.opportunities-page .filters input,
+:root[data-theme="dark"]
+.opportunities-page .filters select {
+  background: var(--field-bg);
+  color: var(--text);
+  border-color: var(--field-border);
+}
+
+:root[data-theme="dark"]
+.opportunities-page input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+/* Selected pagination button */
+:root[data-theme="dark"]
+.opportunities-page .pagination .active {
+  background: var(--accent);
+  color: var(--page-bg);
+  border-color: var(--accent);
+}
+
+/* Dark-mode loading skeleton */
+:root[data-theme="dark"]
+:is(.opportunity-details-page, .opportunities-page)
+.card.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--surface-alt) 25%,
+    var(--surface) 50%,
+    var(--surface-alt) 75%
+  );
+  background-size: 200% 100%;
+}
+
+/* Keyboard focus visibility */
+:root[data-theme="dark"]
+:is(.opportunity-details-page, .opportunities-page)
+:is(button, a, input, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
