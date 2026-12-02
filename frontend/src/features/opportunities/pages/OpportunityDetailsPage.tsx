@@ -255,7 +255,7 @@ export default function OpportunityDetailsPage() {
           <h3>Requirements</h3>
           <ul>{item.requirements.map((requirement) => <li key={requirement}>{requirement}</li>)}</ul>
 
-          <div className="row">
+          <div className="row opportunity-actions">
             {item.applicationMethod === "External link" ? (
               eligibility?.ready_to_apply && item.externalApplicationUrl ? (
                 <a className="btn" href={item.externalApplicationUrl} target="_blank" rel="noopener noreferrer">
