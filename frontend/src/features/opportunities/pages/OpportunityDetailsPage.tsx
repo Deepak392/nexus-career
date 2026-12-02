@@ -13,6 +13,7 @@ import type { Opportunity } from "../../../types";
 import { createApplication, type EligibilityResult } from "../../../services/student";
 import { getApiErrorMessage } from "../../../services/auth";
 import { formatDate } from "../../../utils/format";
+import "./OpportunityPages.css";
 
 interface DetailRequest { key: string; item: Opportunity | null; error: boolean; }
 interface SimilarRequest { opportunityId: string; items: Opportunity[]; }
@@ -226,7 +227,9 @@ export default function OpportunityDetailsPage() {
 
           {applicationError && <div className="notice no" role="alert">{applicationError}</div>}
           <h3>About this opportunity</h3>
-          <p>{item.description}</p>
+          <p className="opportunity-description">
+            {item.description}
+          </p>
           <h3>Skills</h3>
           <div className="chips">
             {item.skills.map((skill) => <span key={skill} className="chip">{skill}</span>)}

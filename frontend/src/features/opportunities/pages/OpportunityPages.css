@@ -1,0 +1,10 @@
+/* Task 1: Opportunity description formatting */
+
+.opportunity-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+  font-size: 14px;
+  color: var(--text);
+  margin: 12px 0 24px;
+}
