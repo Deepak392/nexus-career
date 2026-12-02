@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
 
 import { useAuth } from "../../../context/AuthContext";
 import {
@@ -22,6 +22,7 @@ interface EligibilityRequest { key: string; result: EligibilityResult | null; er
 export default function OpportunityDetailsPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const [reloadKey, setReloadKey] = useState(0);
   const [detailRequest, setDetailRequest] = useState<DetailRequest>({ key: "", item: null, error: false });
@@ -100,6 +101,14 @@ export default function OpportunityDetailsPage() {
     return () => { cancelled = true; };
   }, [item]);
 
+  function handleBack() {
+    if (location.state?.fromOpportunityNavigation === true) {
+      navigate(-1);
+    } else {
+      navigate("/opportunities", { replace: true });
+    }
+  }
+
   const handleToggleSaved = () => {
     if (!item) return;
     setSavedRequest({ opportunityId: item.id, saved: toggleSaved(item.id) });
@@ -130,7 +139,14 @@ export default function OpportunityDetailsPage() {
 
   return (
     <main className="container">
-      <Link to="/opportunities">← Back to opportunities</Link>
+      <button
+        type="button"
+        className="btn secondary opportunity-back-button"
+        onClick={handleBack}
+      >
+        <span aria-hidden="true">←</span>
+        Back
+      </button>
 
       {loading && <div className="card skeleton tall" />}
       {error && (
@@ -279,7 +295,13 @@ export default function OpportunityDetailsPage() {
                 <span className="badge">{opportunity.type}</span>
                 <h3>{opportunity.title}</h3>
                 <p className="muted">{opportunity.company} • {opportunity.location}</p>
-                <Link className="btn" to={"/opportunities/" + opportunity.id}>View details</Link>
+                <Link 
+                  className="btn"
+                  to={"/opportunities/" + opportunity.id}
+                  state={{ fromOpportunityNavigation: true }}
+                >
+                  View details
+                </Link>
               </article>
             ))}
           </div>
