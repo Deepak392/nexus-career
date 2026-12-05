@@ -114,7 +114,12 @@ export default function ApplicationsPage() {
                   ))}
                 </ol>
               </div>
-              <Link to={"/opportunities/" + application.opportunity_id}>View opportunity</Link>
+              <Link
+                to={"/opportunities/" + application.opportunity_id}
+                state={{ fromOpportunityNavigation: true }}
+              >
+                View opportunity
+              </Link>
             </article>
           ))}
         </div>

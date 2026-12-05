@@ -18,7 +18,13 @@ export default function OpportunityCard({ opportunity: o }: { opportunity: Oppor
         ))}
       </div>
       <p className="muted">Apply by {formatDate(o.deadline)}</p>
-      <Link className="btn" to={`/opportunities/${o.id}`}>View details</Link>
+      <Link
+        className="btn"
+        to={`/opportunities/${o.id}`}
+        state={{ fromOpportunityNavigation: true }}
+      >
+        View details
+      </Link>
     </article>
   );
 }
