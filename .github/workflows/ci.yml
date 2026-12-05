@@ -48,6 +48,26 @@ jobs:
       - name: Run backend tests
         run: docker compose exec -T backend python manage.py test
 
+      - name: Check production settings, static files and gunicorn
+        # Runs the backend the way it runs in production: debug off, static files
+        # collected, and the gunicorn server from the image's default command.
+        run: |
+          docker compose exec -T \
+            -e DJANGO_DEBUG=false \
+            -e DJANGO_SECRET_KEY="$(openssl rand -hex 32)" \
+            -e DJANGO_ALLOWED_HOSTS=localhost \
+            -e DJANGO_STATIC_ROOT=/tmp/static \
+            backend sh -s <<'SH'
+          set -e
+          python manage.py check --deploy
+          python manage.py collectstatic --noinput
+          test -f /tmp/static/admin/css/base.css
+          gunicorn config.wsgi:application --bind 127.0.0.1:8001 --workers 1 --daemon --pid /tmp/gunicorn.pid
+          sleep 3
+          python -c "import urllib.request; r = urllib.request.urlopen('http://localhost:8001/api/v1/health/'); assert r.status == 200; print('gunicorn health:', r.read().decode())"
+          kill "$(cat /tmp/gunicorn.pid)"
+          SH
+
       - name: Show service logs on failure
         if: failure()
         run: docker compose logs --no-color backend db

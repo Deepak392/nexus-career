@@ -25,7 +25,10 @@ backend/private_media/
 
 # IDE settings
 .vscode/
-backups/backups/*.sql
 
-# Database Backups
-backups/*.sql
+# Database backups (.sql and .dump) can contain personal data
+backups/*
+!backups/.gitkeep
+
+# Vercel CLI
+.vercel/

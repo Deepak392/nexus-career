@@ -66,6 +66,22 @@ class StudentResumeUploadTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("resume", response.data)
 
+    def test_upload_limit_follows_max_upload_mb_setting(self):
+        # The hosted backend sets MAX_UPLOAD_MB=4 to stay under Vercel's 4.5 MB body limit.
+        upload = SimpleUploadedFile(
+            "resume.pdf",
+            b"%PDF-" + (b"x" * int(4.2 * 1024 * 1024)),
+            content_type="application/pdf",
+        )
+        with self.settings(MAX_UPLOAD_MB=4):
+            response = self.client.post(
+                self.url,
+                {**self.profile_data, "resume": upload},
+                format="multipart",
+            )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("4 MB", str(response.data["resume"]))
+
     def test_upload_rejects_file_larger_than_five_megabytes(self):
         upload = SimpleUploadedFile(
             "resume.pdf",

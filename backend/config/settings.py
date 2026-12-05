@@ -29,6 +29,13 @@ ALLOWED_HOSTS = [
     for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
     if host.strip()
 ]
+# Vercel sets these to the deployment's own host names (no scheme), so preview
+# and production deployments of the backend accept their own URLs.
+ON_VERCEL = os.getenv("VERCEL") == "1"
+for _vercel_host_var in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+    _vercel_host = os.getenv(_vercel_host_var, "").strip()
+    if _vercel_host and _vercel_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_vercel_host)
 CORS_ALLOWED_ORIGINS = [
     origin.strip().rstrip("/")
     for origin in os.getenv(
@@ -37,6 +44,10 @@ CORS_ALLOWED_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
+# Optional, for frontend preview deployments whose URL changes on every push.
+# Separate several patterns with spaces, e.g.
+# ^https://nexus-career-[a-z0-9-]+-myteam\.vercel\.app$
+CORS_ALLOWED_ORIGIN_REGEXES = os.getenv("CORS_ALLOWED_ORIGIN_REGEXES", "").split()
 CSRF_TRUSTED_ORIGINS = [
     origin.strip().rstrip("/")
     for origin in os.getenv(
@@ -153,6 +164,9 @@ TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"
+# Needed for collectstatic. Vercel runs collectstatic automatically when this is
+# set and serves the files from its CDN, so the admin and API docs are styled.
+STATIC_ROOT = Path(os.getenv("DJANGO_STATIC_ROOT", BASE_DIR / "staticfiles"))
 
 # The reset link is short-lived and is invalidated after the password changes.
 PASSWORD_RESET_TIMEOUT = int(os.getenv("PASSWORD_RESET_TIMEOUT", "1800"))
@@ -182,6 +196,39 @@ DEFAULT_FROM_EMAIL = os.getenv(
 # Keep resume files outside static/public URL routing.
 MEDIA_ROOT = Path(os.environ.get("PRIVATE_MEDIA_ROOT", BASE_DIR / "private_media"))
 DATA_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
+
+# Largest resume or graduation proof accepted, in MB. Vercel rejects request
+# bodies above 4.5 MB, so the hosted backend must set this to 4.
+MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "5"))
+
+# Private file storage. Locally, files go to MEDIA_ROOT on disk. A serverless
+# host such as Vercel has no lasting writable disk, so there the files must go
+# to a private S3-compatible bucket (AWS S3, Cloudflare R2, Supabase Storage...).
+# Downloads still go through the API's permission checks; the bucket stays private.
+PRIVATE_STORAGE_BUCKET = os.getenv("PRIVATE_STORAGE_BUCKET", "").strip()
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+if PRIVATE_STORAGE_BUCKET:
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": PRIVATE_STORAGE_BUCKET,
+            "endpoint_url": os.getenv("PRIVATE_STORAGE_ENDPOINT_URL") or None,
+            "region_name": os.getenv("PRIVATE_STORAGE_REGION") or None,
+            "access_key": os.getenv("PRIVATE_STORAGE_ACCESS_KEY_ID"),
+            "secret_key": os.getenv("PRIVATE_STORAGE_SECRET_ACCESS_KEY"),
+            "default_acl": "private",
+            "querystring_auth": True,
+            "file_overwrite": False,
+        },
+    }
+elif ON_VERCEL:
+    raise ImproperlyConfigured(
+        "Set PRIVATE_STORAGE_BUCKET (and the other PRIVATE_STORAGE_* variables) on Vercel. "
+        "Its disk is read-only, so uploaded resumes cannot be stored locally."
+    )
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
