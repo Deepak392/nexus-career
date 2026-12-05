@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { getApiErrorMessage } from "../services/auth";
+import { MAX_UPLOAD_MB } from "../utils/uploads";
 import {
   createReferralRequest,
   searchAlumni,
@@ -129,7 +130,7 @@ export default function AlumniNetworkPage() {
                 <form className="alumni-inline-form" onSubmit={handleSubmit}>
                   <h3>Send a referral request</h3>
                   <label>Target opportunity URL<input type="url" required maxLength={500} value={form.opportunityUrl} onChange={(event) => setForm({ ...form, opportunityUrl: event.target.value })} placeholder="https://careers.company.com/job/123" /></label>
-                  <label>Resume (PDF, max 5 MB)<input type="file" accept="application/pdf,.pdf" required onChange={(event) => setForm({ ...form, resume: event.target.files?.[0] ?? null })} /></label>
+                  <label>Resume (PDF, max {MAX_UPLOAD_MB} MB)<input type="file" accept="application/pdf,.pdf" required onChange={(event) => setForm({ ...form, resume: event.target.files?.[0] ?? null })} /></label>
                   <label>Message to alumnus<textarea required minLength={10} maxLength={2000} rows={4} value={form.note} onChange={(event) => setForm({ ...form, note: event.target.value })} placeholder="Briefly explain your interest in the opportunity and why you are requesting a referral." /></label>
                   <button className="alumni-primary-button" type="submit" disabled={submitting}>{submitting ? "Sending request…" : "Send referral request"}</button>
                 </form>
