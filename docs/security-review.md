@@ -1,6 +1,6 @@
 # Security review: resume upload and private-file access
 
-Review date: 25 November 2026. Reviewer: Roopa (DevOps and security). Scope: resume and document upload, private-file download, authorization of student data, and production settings. Method: code reading of `main` plus the existing tests. Resume parsing does not exist in `main` yet, so it is covered as requirements only.
+Review date: 25 November 2026.Updated: 9 December 2026 (finding 3 fixed). Reviewer: Roopa (DevOps and security). Scope: resume and document upload, private-file download, authorization of student data, and production settings. Method: code reading of `main` plus the existing tests. Resume parsing does not exist in `main` yet, so it is covered as requirements only.
 
 ## Results
 
@@ -19,6 +19,7 @@ Review date: 25 November 2026. Reviewer: Roopa (DevOps and security). Scope: res
 | Recruiters see only their company's opportunities | Pass | Queryset filtered by company |
 | Password reset does not log emails or tokens | Pass | Only the user id is logged |
 | Secrets come from the environment | Pass | `SECRET_KEY`, `EMAIL_HOST_PASSWORD`, hosts and CORS read from env vars |
+| HTTPS and cookie settings | Pass | `settings.py` sets `SECURE_PROXY_SSL_HEADER`, secure session and CSRF cookies when debug is off, `SECURE_CONTENT_TYPE_NOSNIFF`, and HSTS (`DJANGO_SECURE_HSTS_SECONDS`, 1 year by default, 0 in debug) |
 | Resume parsing | Not applicable | Not implemented yet (see requirements below) |
 
 ## Findings
@@ -27,7 +28,7 @@ Review date: 25 November 2026. Reviewer: Roopa (DevOps and security). Scope: res
 |---|---|---|---|---|
 | 1 | High | Vercel rejects request bodies above 4.5 MB by default, below the 5 MB resume limit | A resume at the maximum allowed size uploads successfully on the hosted site | Backend and hosting |
 | 2 | Medium | Login and upload endpoints have no rate limit (only password reset does), although SRS 4.4 asks for rate limits | Repeated failed logins and rapid uploads return HTTP 429, with a test | Backend |
-| 3 | Medium | No HTTPS or cookie settings (`SECURE_PROXY_SSL_HEADER`, secure cookies, HSTS) | With debug off, cookies are marked secure and HTTPS headers are sent | Backend |
+| 3 | Fixed (was Medium) | HTTPS and cookie settings were missing. They are now in `settings.py`: proxy SSL header, secure session and CSRF cookies, HSTS, and nosniff. | With debug off, cookies are marked secure and HTTPS headers are sent. Met by the settings. | Backend |
 | 4 | Medium | The email variables (`EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL`) are missing from the hosted environment list. With debug off and no `EMAIL_HOST`, password reset emails fail silently. | A mail provider is chosen, the variables are set on the hosted site, and a reset email arrives | DevOps |
 | 5 | Low | The PDF check relies on a header and client-declared type. No malware scan. | Optional: a PDF library confirms the structure once parsing exists | Backend |
 | 6 | Low | Alumni keep access to a referral resume after declining it or losing verified status. Is this intended? | The team decides, and the behaviour is documented and tested | Product, then backend |
