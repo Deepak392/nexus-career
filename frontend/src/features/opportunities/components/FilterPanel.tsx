@@ -14,7 +14,12 @@ export default function FilterPanel({ query, types, onChange, onClear }: Props) 
 
   return (
     <section>
-      <button className="filter-toggle" onClick={() => setOpen(!open)}>
+      <button
+        type="button"
+        className="filter-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
         {open ? "Hide filters" : "Show filters"}
       </button>
       <div className={`filters ${open ? "open" : ""}`}>
