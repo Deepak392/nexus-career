@@ -1,6 +1,6 @@
 # Security review: resume upload and private-file access
 
-Review date: 25 November 2026.Updated: 9 December 2026 (finding 3 fixed). Reviewer: Roopa (DevOps and security). Scope: resume and document upload, private-file download, authorization of student data, and production settings. Method: code reading of `main` plus the existing tests. Resume parsing does not exist in `main` yet, so it is covered as requirements only.
+Review date: 25 November 2026. Updated: 9 December 2026 (finding 3 fixed). Reviewer: Roopa (DevOps and security). Scope: resume and document upload, private-file download, authorization of student data, and production settings. Method: code reading of `main` plus the existing tests. Resume parsing does not exist in `main` yet, so it is covered as requirements only.
 
 ## Results
 
