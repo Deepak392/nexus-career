@@ -1,0 +1,337 @@
+/* Task 1: Opportunity description formatting */
+
+.opportunity-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+  font-size: 14px;
+  color: var(--text);
+  margin: 12px 0 24px;
+}
+
+
+/* Task 2: Back button styling */
+
+.btn.secondary.opportunity-back-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0 0 12px;
+  padding: 10px 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn.secondary.opportunity-back-button:hover {
+  background: var(--surface-alt);
+  border-color: var(--accent);
+}
+
+.opportunity-back-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+
+/* Task 3: Dark-mode styling */
+
+/* Enabled primary buttons */
+:root[data-theme="dark"]
+:is(.opportunity-details-page, .opportunities-page)
+.btn:not(.secondary):not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--page-bg);
+}
+
+/* Primary button hover */
+:root[data-theme="dark"]
+:is(.opportunity-details-page, .opportunities-page)
+.btn:not(.secondary):not(:disabled):hover {
+  background: var(--text-strong);
+  border-color: var(--text-strong);
+  color: var(--page-bg);
+}
+
+/* Disabled buttons */
+:root[data-theme="dark"]
+:is(.opportunity-details-page, .opportunities-page)
+.btn:disabled {
+  background: var(--surface-alt);
+  border-color: var(--border-strong);
+  color: var(--text-muted);
+  opacity: 1;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Informational notices */
+:root[data-theme="dark"]
+.opportunity-details-page .notice {
+  background: var(--notice-bg);
+  color: var(--notice-text);
+  border-color: var(--border-strong);
+  border-left-color: var(--accent);
+}
+
+/* Error notices */
+:root[data-theme="dark"]
+.opportunity-details-page .notice.no {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  border-color: var(--danger-text);
+}
+
+:root[data-theme="dark"]
+.opportunity-details-page .notice.no a {
+  color: var(--danger-text);
+  text-decoration: underline;
+}
+
+/* Loading and request error states */
+:root[data-theme="dark"]
+:is(.opportunity-details-page, .opportunities-page)
+.state.error {
+  background: var(--surface);
+  color: var(--danger-text);
+  border-color: var(--danger-text);
+}
+
+/* Search and filter fields */
+:root[data-theme="dark"]
+.opportunities-page .search,
+:root[data-theme="dark"]
+.opportunities-page .filters input,
+:root[data-theme="dark"]
+.opportunities-page .filters select {
+  background: var(--field-bg);
+  color: var(--text);
+  border-color: var(--field-border);
+}
+
+:root[data-theme="dark"]
+.opportunities-page input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+/* Selected pagination button */
+:root[data-theme="dark"]
+.opportunities-page .pagination .active {
+  background: var(--accent);
+  color: var(--page-bg);
+  border-color: var(--accent);
+}
+
+/* Dark-mode loading skeleton */
+:root[data-theme="dark"]
+:is(.opportunity-details-page, .opportunities-page)
+.card.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--surface-alt) 25%,
+    var(--surface) 50%,
+    var(--surface-alt) 75%
+  );
+  background-size: 200% 100%;
+}
+
+/* Keyboard focus visibility */
+:root[data-theme="dark"]
+:is(.opportunity-details-page, .opportunities-page)
+:is(button, a, input, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+
+/* Task 4: Responsive layout */
+
+/* Responsive opportunity cards */
+.opportunities-page .grid,
+.opportunity-details-page .grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 18px;
+}
+
+/* Prevent overflowing card content */
+.opportunities-page .card,
+.opportunity-details-page .card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Skill chips and badges */
+.opportunity-details-page .chip,
+.opportunities-page .chip,
+.opportunity-details-page .badge,
+.opportunities-page .badge {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Eligibility section */
+.opportunity-details-page .eligibility-heading {
+  flex-wrap: wrap;
+}
+
+.opportunity-details-page .eligibility-heading > div,
+.opportunity-details-page .eligibility-check > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.opportunity-details-page .eligibility-status {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Action buttons */
+.opportunity-details-page .opportunity-actions .btn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Search input */
+.opportunities-page .search {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+}
+
+/* Mobile and tablet filters */
+.opportunities-page .filters {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.opportunities-page .filters.open {
+  display: flex;
+}
+
+.opportunities-page .filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.opportunities-page .filters input,
+.opportunities-page .filters select,
+.opportunities-page .filters button {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+}
+
+/* Responsive pagination */
+.opportunities-page .pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.opportunities-page .pagination button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Desktop filters */
+@media (min-width: 960px) {
+  .opportunities-page .filters,
+  .opportunities-page .filters.open {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .opportunities-page .filter-toggle {
+    display: none;
+  }
+
+  .opportunities-page .filters input,
+  .opportunities-page .filters select {
+    flex: 1 1 145px;
+    width: auto;
+    min-width: 0;
+  }
+
+  .opportunities-page .filters button {
+    width: auto;
+  }
+}
+
+/* Small mobile screens */
+@media (max-width: 600px) {
+  .opportunities-page,
+  .opportunity-details-page {
+    padding: 16px 12px 32px;
+  }
+
+  .opportunities-page .card,
+  .opportunity-details-page .card {
+    padding: 16px;
+  }
+
+  .opportunities-page h1,
+  .opportunity-details-page h1 {
+    font-size: 1.5rem;
+    line-height: 1.3;
+  }
+
+  .opportunity-details-page .opportunity-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .opportunity-details-page .opportunity-actions .btn {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 0;
+  }
+
+  .opportunity-details-page .eligibility-heading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .opportunity-details-page .eligibility-result {
+    padding: 12px;
+  }
+
+  .opportunity-details-page .eligibility-check {
+    padding: 10px;
+  }
+
+  .opportunity-details-page .opportunity-description {
+    font-size: 14px;
+    line-height: 1.7;
+  }
+}
+
+/* Respect reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .opportunities-page .skeleton,
+  .opportunity-details-page .skeleton {
+    animation: none;
+  }
+
+  .opportunities-page .btn,
+  .opportunity-details-page .btn {
+    transition: none;
+  }
+}
