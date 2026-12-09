@@ -25,7 +25,11 @@ backend/private_media/
 
 # IDE settings
 .vscode/
-backups/
+backups/backups/*.sql
+
+# Database Backups
+backups/*.sql
+
 # Local packages and SQLite
 backend/.packages/
 *.sqlite3
