@@ -1,38 +1,29 @@
 
-<div align="center">
+<table>
+<tr>
+<td align="center">
 
-<img src="assets/nexus-career-logo.webp" alt="Nexus Career Logo" width="320"/>
+<img src="assets/nexus-career-banner.svg"
+     alt="Nexus Career — Where Potential Meets Opportunity"
+     width="100%"/>
 
-# N E X U S &nbsp; C A R E E R
-
-### Where Potential Meets Opportunity.
-
-**The unified placement, recruitment, and alumni engagement platform for higher education.**
-
-*Built for students. Designed for institutions. Connected by opportunity.*
-
-<br/>
-
-[![Explore Nexus Career](https://img.shields.io/badge/Explore_Nexus_Career-0066FF?style=for-the-badge&logo=vercel&logoColor=white)](https://nexus-career-iota.vercel.app/)
-[![Source Code](https://img.shields.io/badge/Source_Code-101827?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Deepak392/nexus-career)
-[![Product Requirements](https://img.shields.io/badge/Product_Requirements-E87960?style=for-the-badge&logo=readthedocs&logoColor=white)](./_PRD.v1.NexusCareer.pdf)
-
-<br/>
-
-![Product](https://img.shields.io/badge/Product-University_Career_Platform-2563EB?style=flat-square)
-![Architecture](https://img.shields.io/badge/Architecture-Modular-0EA5E9?style=flat-square)
-![Status](https://img.shields.io/badge/Status-Active_Development-E87960?style=flat-square)
+[![Explore Platform](https://img.shields.io/badge/Explore_Platform-2563EB?style=for-the-badge&logo=vercel&logoColor=white)](https://nexus-career-iota.vercel.app/)
+[![Source Code](https://img.shields.io/badge/Source_Code-1B2639?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Deepak392/nexus-career)
+[![Product Requirements](https://img.shields.io/badge/Product_Requirements-E87960?style=for-the-badge)](./_PRD.v1.NexusCareer.pdf)
 
 ---
 
-[**Overview**](#-product-overview) ·
-[**Experience**](#-the-nexus-experience) ·
-[**Features**](#-platform-capabilities) ·
-[**Architecture**](#-system-architecture) ·
-[**Engineering**](#-engineering-excellence) ·
-[**Adoption**](#-institutional-adoption)
+[Overview](#-product-overview) ·
+[Experience](#-the-nexus-experience) ·
+[Features](#-platform-capabilities) ·
+[Architecture](#-system-architecture) ·
+[Engineering](#-engineering-excellence) ·
+[Adoption](#-institutional-adoption)
 
-</div>
+</td>
+</tr>
+</table>
+
 
 ---
 
