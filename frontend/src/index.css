@@ -30,6 +30,15 @@
   --shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
 }
 
+.nexus-logo {
+  display: inline-block;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #000 url("/nexus-career-logo.webp") 47% 47% / 270% auto no-repeat;
+}
+
 :root[data-theme="dark"] {
   color-scheme: dark;
   --page-bg: #0c1220;
