@@ -46,7 +46,7 @@ jobs:
         run: docker compose exec -T backend python manage.py migrate
 
       - name: Run backend tests
-        run: docker compose exec -T backend python manage.py test
+        run: docker compose exec -T backend python -m pytest
 
       - name: Show service logs on failure
         if: failure()
@@ -99,6 +99,9 @@ jobs:
 
       - name: Lint frontend
         run: npm run lint
+
+      - name: Test frontend
+        run: npm test
 
       - name: Build frontend
         run: npm run build

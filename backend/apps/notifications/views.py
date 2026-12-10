@@ -15,7 +15,12 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
     http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
-        return Notification.objects.filter(recipient=self.request.user)
+        return Notification.objects.filter(recipient=self.request.user).order_by("-created_at", "-pk")
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        response.data["unread_count"] = self.get_queryset().filter(read_at__isnull=True).count()
+        return response
 
     @action(detail=True, methods=["post"], url_path="read")
     def mark_read(self, request, pk=None):

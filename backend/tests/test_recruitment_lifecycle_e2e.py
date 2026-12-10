@@ -199,7 +199,7 @@ class TestRecruitmentLifecycleE2E:
     def test_scenario_4_student_checks_eligibility(
         self,
         api_client,
-        student_user,
+        verified_student_user,
         recruiter_user,
         verified_company,
         jwt_auth_headers,
@@ -227,7 +227,8 @@ class TestRecruitmentLifecycleE2E:
 
         # 1. Eligible student profile
         profile = StudentProfile.objects.create(
-            user=student_user,
+            user=verified_student_user,
+            academic_verified_at=now,
             student_id="CS2026_01",
             department="Computer Science",
             degree_programme="B.Tech",
@@ -241,7 +242,7 @@ class TestRecruitmentLifecycleE2E:
             save=True,
         )
 
-        api_client.credentials(**jwt_auth_headers(student_user))
+        api_client.credentials(**jwt_auth_headers(verified_student_user))
         eligibility_url = reverse("opportunity-eligibility", kwargs={"pk": opp.id})
         response = api_client.get(eligibility_url)
 
@@ -256,7 +257,7 @@ class TestRecruitmentLifecycleE2E:
     def test_scenario_5_student_submits_application_and_duplicate_prevention(
         self,
         api_client,
-        student_user,
+        verified_student_user,
         recruiter_user,
         verified_company,
         jwt_auth_headers,
@@ -283,7 +284,8 @@ class TestRecruitmentLifecycleE2E:
         )
 
         profile = StudentProfile.objects.create(
-            user=student_user,
+            user=verified_student_user,
+            academic_verified_at=now,
             student_id="SEC_2026_01",
             department="Computer Science",
             degree_programme="B.Tech",
@@ -297,7 +299,7 @@ class TestRecruitmentLifecycleE2E:
             save=True,
         )
 
-        api_client.credentials(**jwt_auth_headers(student_user))
+        api_client.credentials(**jwt_auth_headers(verified_student_user))
         apply_url = reverse("application-list")
 
         # First submission succeeds
@@ -307,13 +309,13 @@ class TestRecruitmentLifecycleE2E:
         assert response.status_code == status.HTTP_201_CREATED
         assert response.data["status"] == "SUBMITTED"
 
-        application = Application.objects.get(student=student_user, opportunity=opp)
+        application = Application.objects.get(student=verified_student_user, opportunity=opp)
         assert application.status == Application.Status.SUBMITTED
         assert application.resume.name.startswith("private/application-resumes/")
 
         # Verify in-app notification created
         notif = Notification.objects.filter(
-            recipient=student_user,
+            recipient=verified_student_user,
             notification_type=Notification.NotificationType.APPLICATION_SUBMITTED,
         ).first()
         assert notif is not None

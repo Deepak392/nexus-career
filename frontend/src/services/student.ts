@@ -1,4 +1,5 @@
 import { ApiError, authenticatedRequest } from "./auth";
+import type { ApiPage } from "./pagination";
 
 export interface StudentProfile {
   id: number;
@@ -7,6 +8,7 @@ export interface StudentProfile {
   degree_programme: string;
   graduation_year: number;
   cgpa: string | null;
+  academic_verified_at: string | null;
   skills: string[];
   areas_of_interest: string[];
   experience: string;
@@ -36,6 +38,7 @@ export interface EligibilityResult {
   application_method: "PLATFORM" | "EXTERNAL";
   external_application_url: string;
   ready_to_apply: boolean;
+  email_verified: boolean;
   resume_message: string;
   already_applied: boolean;
 }
@@ -67,11 +70,8 @@ export interface InAppNotification {
   created_at: string;
   read_at: string | null;
 }
-interface PaginatedResponse<T> {
-  count: number;
-  next: string | null;
-  previous: string | null;
-  results: T[];
+interface NotificationPage extends ApiPage<InAppNotification> {
+  unread_count: number;
 }
 
 export async function getStudentProfile(): Promise<StudentProfile> {
@@ -94,11 +94,11 @@ export async function createApplication(opportunityId: string): Promise<StudentA
     body: JSON.stringify({ opportunity_id: Number(opportunityId) }),
   });
 }
-export async function getStudentApplications(): Promise<PaginatedResponse<StudentApplication>> {
-  return authenticatedRequest<PaginatedResponse<StudentApplication>>("/applications/");
+export async function getStudentApplications(page = 1): Promise<ApiPage<StudentApplication>> {
+  return authenticatedRequest(`/applications/?page=${page}`);
 }
-export async function getNotifications(): Promise<PaginatedResponse<InAppNotification>> {
-  return authenticatedRequest<PaginatedResponse<InAppNotification>>("/notifications/");
+export async function getNotifications(page = 1): Promise<NotificationPage> {
+  return authenticatedRequest(`/notifications/?page=${page}`);
 }
 export async function markNotificationRead(id: number): Promise<InAppNotification> {
   return authenticatedRequest<InAppNotification>("/notifications/" + id + "/read/", {

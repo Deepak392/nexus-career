@@ -9,9 +9,10 @@ and in-app notifications.
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
@@ -60,8 +61,15 @@ def _upsert_user(username, email, role, first_name, last_name, is_verified=True,
 class Command(BaseCommand):
     help = "Seed idempotent demo accounts, companies, opportunities, applications, alumni, referrals, and notifications."
 
-    @transaction.atomic
     def handle(self, *args, **options):
+        if not settings.DEBUG or settings.DATABASES["default"]["HOST"] not in {
+            "localhost", "127.0.0.1", "::1", "db",
+        } or settings.PRIVATE_MEDIA_BUCKET:
+            raise CommandError("Demo data requires a local debug database and local file storage.")
+        self.seed()
+
+    @transaction.atomic
+    def seed(self):
         now = timezone.now()
 
         # 1. Admin & IPC Admin Accounts
@@ -98,6 +106,7 @@ class Command(BaseCommand):
             user=rahul,
             defaults={
                 "student_id": "SCDS-2023-042",
+                "academic_verified_at": now,
                 "department": "Computer Science",
                 "degree_programme": "B.Tech",
                 "graduation_year": 2027,
@@ -138,6 +147,7 @@ class Command(BaseCommand):
             user=ananya,
             defaults={
                 "student_id": "SCDS-2023-019",
+                "academic_verified_at": now,
                 "department": "Data Science",
                 "degree_programme": "B.Tech",
                 "graduation_year": 2027,

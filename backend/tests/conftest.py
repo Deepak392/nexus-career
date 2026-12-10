@@ -1,6 +1,4 @@
 from itertools import count
-import tempfile
-from pathlib import Path
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -108,6 +106,11 @@ def role_user_factory(user_factory):
 @pytest.fixture
 def student_user(role_user_factory):
     return role_user_factory("Student")
+
+
+@pytest.fixture
+def verified_student_user(role_user_factory):
+    return role_user_factory("Student", is_verified=True)
 
 
 @pytest.fixture

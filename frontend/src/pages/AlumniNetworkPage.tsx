@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 
+import PageControls from "../components/PageControls";
+import { useAuth } from "../context/AuthContext";
+import { usePagedRequest } from "../hooks/usePagedRequest";
 import { getApiErrorMessage } from "../services/auth";
 import {
   createReferralRequest,
   searchAlumni,
-  type AlumniSearchResult,
 } from "../services/alumni";
 import "./AlumniPages.css";
 
@@ -17,45 +20,30 @@ interface ReferralForm {
 const emptyForm: ReferralForm = { opportunityUrl: "", resume: null, note: "" };
 
 export default function AlumniNetworkPage() {
-  const [alumni, setAlumni] = useState<AlumniSearchResult[]>([]);
-  const [count, setCount] = useState(0);
+  const { user } = useAuth();
   const [company, setCompany] = useState("");
   const [designation, setDesignation] = useState("");
   const [department, setDepartment] = useState("");
   const [appliedFilters, setAppliedFilters] = useState({ company: "", designation: "", department: "" });
   const [activeId, setActiveId] = useState<number | null>(null);
   const [form, setForm] = useState<ReferralForm>(emptyForm);
-  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const loadAlumni = useCallback(async () => {
-    setLoading(true);
-    try {
-      const response = await searchAlumni({
-        company: appliedFilters.company,
-        designation: appliedFilters.designation,
-        department: appliedFilters.department,
-        available: true,
-      });
-      setAlumni(response.results);
-      setCount(response.count);
-      setError("");
-    } catch (requestError) {
-      setError(getApiErrorMessage(requestError));
-    } finally {
-      setLoading(false);
-    }
-  }, [appliedFilters]);
-
-  useEffect(() => {
-    queueMicrotask(() => { void loadAlumni(); });
-  }, [loadAlumni]);
+  const loadAlumni = useCallback(
+    (page: number) => searchAlumni({ ...appliedFilters, available: true }, page),
+    [appliedFilters],
+  );
+  const directory = usePagedRequest(loadAlumni);
+  const alumni = directory.data?.results ?? [];
 
   function handleFilter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setNotice("");
+    directory.setPage(1);
+    setActiveId(null);
+    setError("");
     setAppliedFilters({ company, designation, department });
   }
 
@@ -89,10 +77,10 @@ export default function AlumniNetworkPage() {
     <main className="alumni-page">
       <header className="alumni-page-header">
         <div><p className="alumni-eyebrow">STUDENT PORTAL</p><h1>Alumni network</h1><p className="alumni-subtitle">Find verified alumni who are open to supporting students with referrals.</p></div>
-        <span className="alumni-result-count">{count} available alumni</span>
+        <span className="alumni-result-count">{directory.data?.count ?? "?"} available alumni</span>
       </header>
 
-      {error && <div className="alumni-alert error" role="alert">{error}</div>}
+      {(error || directory.error) && <div className="alumni-alert error" role="alert">{error || directory.error}</div>}
       {notice && <div className="alumni-alert success" role="status">{notice}</div>}
 
       <form className="alumni-filter-panel" onSubmit={handleFilter}>
@@ -102,9 +90,10 @@ export default function AlumniNetworkPage() {
         <button className="alumni-primary-button" type="submit">Search alumni</button>
       </form>
 
-      {loading ? (
+      {!user?.is_verified && <p>Verify your university email before requesting a referral. <Link to="/settings">Go to account settings</Link>.</p>}
+      {directory.loading ? (
         <div className="alumni-state">Searching verified alumni…</div>
-      ) : alumni.length === 0 ? (
+      ) : directory.error ? null : alumni.length === 0 ? (
         <div className="alumni-empty-panel"><h2>No available alumni found</h2><p>Try another company, designation or department.</p></div>
       ) : (
         <div className="alumni-directory-grid">
@@ -121,7 +110,7 @@ export default function AlumniNetworkPage() {
               </dl>
               <div className="alumni-directory-actions">
                 <span className="alumni-status available">Open to referrals</span>
-                <button className="alumni-primary-button" type="button" onClick={() => { setActiveId(activeId === person.id ? null : person.id); setForm(emptyForm); setError(""); }}>
+                <button className="alumni-primary-button" type="button" disabled={!user?.is_verified} onClick={() => { setActiveId(activeId === person.id ? null : person.id); setForm(emptyForm); setError(""); }}>
                   {activeId === person.id ? "Close request" : "Request referral"}
                 </button>
               </div>
@@ -138,6 +127,7 @@ export default function AlumniNetworkPage() {
           ))}
         </div>
       )}
+      <PageControls label="Alumni directory pages" page={directory.page} previous={Boolean(directory.data?.previous)} next={Boolean(directory.data?.next)} disabled={directory.loading || submitting} onChange={(page) => { setActiveId(null); directory.setPage(page); }} />
     </main>
   );
 }

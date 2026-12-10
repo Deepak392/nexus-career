@@ -60,6 +60,7 @@ def emit(event_type: str, payload: Dict[str, Any]) -> Dict[str, Any]:
                 notification_type=event_type[:40],
                 title=title[:160],
                 message=message[:500],
+                application_id=payload.get("application_id"),
             )
     except Exception as exc:
         # Per Delivery Plan: a notification failure never breaks the main action

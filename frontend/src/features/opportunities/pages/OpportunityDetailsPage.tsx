@@ -30,8 +30,10 @@ export default function OpportunityDetailsPage() {
   const [eligibilityRequest, setEligibilityRequest] = useState<EligibilityRequest>({ key: "", result: null, error: "" });
   const [savedRequest, setSavedRequest] = useState(() => ({
     opportunityId: id,
-    saved: getSavedIds().includes(id),
+    userId: user?.id,
+    saved: getSavedIds(user?.id).includes(id),
   }));
+  const [saveError, setSaveError] = useState("");
   const [applying, setApplying] = useState(false);
   const [applicationError, setApplicationError] = useState("");
 
@@ -39,11 +41,12 @@ export default function OpportunityDetailsPage() {
   const loading = detailRequest.key !== requestKey;
   const item = loading ? null : detailRequest.item;
   const error = !loading && detailRequest.error;
-  const saved = savedRequest.opportunityId === id ? savedRequest.saved : getSavedIds().includes(id);
+  const saved = savedRequest.opportunityId === id && savedRequest.userId === user?.id
+    ? savedRequest.saved : getSavedIds(user?.id).includes(id);
   const similar = item && similarRequest.opportunityId === item.id ? similarRequest.items : [];
 
   const isStudent = user?.role === "STUDENT";
-  const eligibilityKey = id + "::" + String(user?.id ?? "guest");
+  const eligibilityKey = id + "::" + String(user?.id ?? "guest") + "::" + String(user?.is_verified);
   const eligibility = isStudent && eligibilityRequest.key === eligibilityKey
     ? eligibilityRequest.result
     : null;
@@ -111,7 +114,12 @@ export default function OpportunityDetailsPage() {
 
   const handleToggleSaved = () => {
     if (!item) return;
-    setSavedRequest({ opportunityId: item.id, saved: toggleSaved(item.id) });
+    setSaveError("");
+    try {
+      setSavedRequest({ opportunityId: item.id, userId: user?.id, saved: toggleSaved(item.id, user?.id) });
+    } catch (requestError) {
+      setSaveError(getApiErrorMessage(requestError));
+    }
   };
 
   async function handleApply() {
@@ -230,6 +238,7 @@ export default function OpportunityDetailsPage() {
                 <p className="eligibility-missing">Missing profile information: {eligibility.missing_fields.join(", ")}.</p>
               )}
               {eligibility.resume_message && <p className="eligibility-missing">{eligibility.resume_message}</p>}
+              {!eligibility.email_verified && <p><Link to="/settings">Verify your university email to apply</Link>.</p>}
               {eligibility.already_applied && (
                 <p className="eligibility-summary">
                   You have already submitted an application for this opportunity. <Link to="/applications">View your applications</Link>.
@@ -242,6 +251,7 @@ export default function OpportunityDetailsPage() {
           )}
 
           {applicationError && <div className="notice no" role="alert">{applicationError}</div>}
+          {saveError && <div className="notice no" role="alert">{saveError}</div>}
           <h3>About this opportunity</h3>
           <p className="opportunity-description">
             {item.description}
@@ -274,7 +284,7 @@ export default function OpportunityDetailsPage() {
                 {applying ? "Submitting…" : eligibility?.already_applied ? "Already applied" : "Apply"}
               </button>
             )}
-            <button className="btn secondary" onClick={handleToggleSaved}>
+            <button className="btn secondary" aria-pressed={saved} onClick={handleToggleSaved}>
               {saved ? "Saved" : "Save opportunity"}
             </button>
           </div>

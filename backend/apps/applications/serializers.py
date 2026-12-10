@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from .models import Application, ApplicationStatusHistory
+from .services import recruiter_review_statuses
 
 
 class ApplicationStatusHistorySerializer(serializers.ModelSerializer):
@@ -46,6 +47,22 @@ class ApplicationSubmissionSerializer(serializers.Serializer):
     opportunity_id = serializers.IntegerField(min_value=1)
 
 
+class RecruiterApplicationSerializer(ApplicationSerializer):
+    student_name = serializers.CharField(source="student.get_full_name", read_only=True)
+    student_username = serializers.CharField(source="student.username", read_only=True)
+    allowed_statuses = serializers.SerializerMethodField()
+
+    class Meta(ApplicationSerializer.Meta):
+        fields = [*ApplicationSerializer.Meta.fields, "student_name", "student_username", "allowed_statuses"]
+
+    def get_allowed_statuses(self, application) -> list[str]:
+        return recruiter_review_statuses(application.status)
+
+
+class ApplicationReviewSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=Application.Status.choices)
+    note = serializers.CharField(required=False, allow_blank=True, max_length=500)
+
 class ApplicationStatusUpdateSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=Application.Status.choices)
     note = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
@@ -80,4 +97,3 @@ class RecruiterApplicationSerializer(serializers.ModelSerializer):
 
     def get_has_resume(self, obj) -> bool:
         return bool(obj.resume)
-

@@ -60,6 +60,30 @@ class StudentProfileAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["department"], "Computer Science")
 
+    def test_staff_approval_uses_the_academic_details_staff_reviewed(self):
+        self.student.is_verified = True
+        self.student.save(update_fields=["is_verified"])
+        profile = StudentProfile.objects.create(user=self.student, **self.valid_data)
+        administrator = User.objects.create_superuser("profile-reviewer", "reviewer@example.com", "StrongPass123!")
+        self.client.force_login(administrator)
+        admin_url = reverse("admin:students_studentprofile_changelist")
+        action = {"action": "verify_academic_record", "_selected_action": profile.pk}
+
+        review = self.client.post(admin_url, {**action, "index": "0"})
+        self.assertEqual(review.status_code, status.HTTP_200_OK)
+        profile.cgpa = "9.00"
+        profile.save(update_fields=["cgpa"])
+        result = self.client.post(admin_url, {**action, "confirm_review": "yes", "snapshot": review.context_data["snapshot"]})
+        self.assertEqual(result.status_code, status.HTTP_302_FOUND)
+        profile.refresh_from_db()
+        self.assertIsNone(profile.academic_verified_at)
+
+        review = self.client.post(admin_url, {**action, "index": "0"})
+        result = self.client.post(admin_url, {**action, "confirm_review": "yes", "snapshot": review.context_data["snapshot"]})
+        self.assertEqual(result.status_code, status.HTTP_302_FOUND)
+        profile.refresh_from_db()
+        self.assertIsNotNone(profile.academic_verified_at)
+
     def test_student_can_update_own_profile(self):
         StudentProfile.objects.create(
             user=self.student,

@@ -11,6 +11,8 @@ def student_resume_upload_path(instance, filename):
 
 
 class StudentProfile(models.Model):
+    ACADEMIC_FIELDS = ("student_id", "department", "degree_programme", "graduation_year", "cgpa")
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -27,6 +29,7 @@ class StudentProfile(models.Model):
         blank=True,
         validators=[MinValueValidator(0), MaxValueValidator(10)],
     )
+    academic_verified_at = models.DateTimeField(null=True, blank=True, editable=False)
     skills = models.JSONField(default=list, blank=True)
     areas_of_interest = models.JSONField(default=list, blank=True)
     experience = models.TextField(blank=True)

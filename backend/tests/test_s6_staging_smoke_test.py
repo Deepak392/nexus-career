@@ -125,7 +125,7 @@ class TestStagingSmokeSuite:
         assert any(item["id"] == opp.id for item in results)
 
     def test_05_smoke_eligibility_checking(
-        self, api_client, student_user, recruiter_user, verified_company, jwt_auth_headers
+        self, api_client, verified_student_user, recruiter_user, verified_company, jwt_auth_headers
     ):
         """Smoke 5: Student evaluates eligibility against published criteria."""
         now = timezone.now()
@@ -149,7 +149,8 @@ class TestStagingSmokeSuite:
         )
 
         profile = StudentProfile.objects.create(
-            user=student_user,
+            user=verified_student_user,
+            academic_verified_at=now,
             student_id="SMOKE_STUDENT_01",
             department="Computer Science",
             degree_programme="B.Tech",
@@ -163,7 +164,7 @@ class TestStagingSmokeSuite:
             save=True,
         )
 
-        api_client.credentials(**jwt_auth_headers(student_user))
+        api_client.credentials(**jwt_auth_headers(verified_student_user))
         resp = api_client.get(reverse("opportunity-eligibility", kwargs={"pk": opp.id}))
         assert resp.status_code == status.HTTP_200_OK
         assert resp.data["eligible"] is True
@@ -172,7 +173,7 @@ class TestStagingSmokeSuite:
         profile.resume.delete(save=False)
 
     def test_06_smoke_application_submission(
-        self, api_client, student_user, recruiter_user, verified_company, jwt_auth_headers
+        self, api_client, verified_student_user, recruiter_user, verified_company, jwt_auth_headers
     ):
         """Smoke 6: Student submits application; resume snapshot preserved."""
         now = timezone.now()
@@ -190,7 +191,8 @@ class TestStagingSmokeSuite:
         )
 
         profile = StudentProfile.objects.create(
-            user=student_user,
+            user=verified_student_user,
+            academic_verified_at=now,
             student_id="SMOKE_STUDENT_02",
             department="Computer Science",
             degree_programme="B.Tech",
@@ -203,13 +205,13 @@ class TestStagingSmokeSuite:
             save=True,
         )
 
-        api_client.credentials(**jwt_auth_headers(student_user))
+        api_client.credentials(**jwt_auth_headers(verified_student_user))
         apply_url = reverse("application-list")
         resp = api_client.post(apply_url, {"opportunity_id": opp.id}, format="json")
         assert resp.status_code == status.HTTP_201_CREATED
         assert resp.data["status"] == "SUBMITTED"
 
-        app = Application.objects.get(student=student_user, opportunity=opp)
+        app = Application.objects.get(student=verified_student_user, opportunity=opp)
         profile.resume.delete(save=False)
         app.resume.delete(save=False)
 

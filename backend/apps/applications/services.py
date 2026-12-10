@@ -35,6 +35,14 @@ ALLOWED_TRANSITIONS = {
 }
 
 
+def recruiter_review_statuses(current_status: str) -> list[str]:
+    allowed = ALLOWED_TRANSITIONS.get(current_status, set())
+    return [
+        value for value in Application.Status.values
+        if value in allowed and value != Application.Status.WITHDRAWN
+    ]
+
+
 @transaction.atomic
 def transition_application_status(
     application: Application,
@@ -50,6 +58,9 @@ def transition_application_status(
     if new_status not in Application.Status.values:
         raise ValidationError(f"Invalid application status: '{new_status}'.")
 
+    application = Application.objects.select_for_update(of=("self",)).select_related(
+        "opportunity",
+    ).get(pk=application.pk)
     current_status = application.status
     if current_status == new_status:
         return application
@@ -76,7 +87,7 @@ def transition_application_status(
     audit.log(
         actor=actor,
         action="APPLICATION_STATUS_CHANGED",
-        target=f"APPLICATION:{application.id}",
+        target=application,
         context={
             "application_id": application.id,
             "opportunity_id": application.opportunity_id,
@@ -92,6 +103,7 @@ def transition_application_status(
         "APPLICATION_STATUS_CHANGED",
         {
             "recipient_id": application.student_id,
+            "application_id": application.pk,
             "opportunity_id": application.opportunity_id,
             "opportunity_title": application.opportunity.title,
             "new_status": new_status,

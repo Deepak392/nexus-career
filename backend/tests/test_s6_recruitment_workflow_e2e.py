@@ -231,7 +231,7 @@ class TestS6FullRecruitmentWorkflowE2E:
     def test_step_5_student_checks_eligibility_scenarios(
         self,
         api_client,
-        student_user,
+        verified_student_user,
         recruiter_user,
         verified_company,
         jwt_auth_headers,
@@ -258,7 +258,8 @@ class TestS6FullRecruitmentWorkflowE2E:
         )
 
         profile = StudentProfile.objects.create(
-            user=student_user,
+            user=verified_student_user,
+            academic_verified_at=now,
             student_id="CS_AI_2026",
             department="Computer Science",
             degree_programme="B.Tech",
@@ -272,7 +273,7 @@ class TestS6FullRecruitmentWorkflowE2E:
             save=True,
         )
 
-        api_client.credentials(**jwt_auth_headers(student_user))
+        api_client.credentials(**jwt_auth_headers(verified_student_user))
         elig_url = reverse("opportunity-eligibility", kwargs={"pk": opp.id})
         resp = api_client.get(elig_url)
         assert resp.status_code == status.HTTP_200_OK
@@ -293,7 +294,7 @@ class TestS6FullRecruitmentWorkflowE2E:
     def test_step_6_student_application_submission_and_duplicate_guard(
         self,
         api_client,
-        student_user,
+        verified_student_user,
         recruiter_user,
         verified_company,
         jwt_auth_headers,
@@ -320,7 +321,8 @@ class TestS6FullRecruitmentWorkflowE2E:
         )
 
         profile = StudentProfile.objects.create(
-            user=student_user,
+            user=verified_student_user,
+            academic_verified_at=now,
             student_id="CS_SUBMIT_01",
             department="Computer Science",
             degree_programme="B.Tech",
@@ -334,7 +336,7 @@ class TestS6FullRecruitmentWorkflowE2E:
             save=True,
         )
 
-        api_client.credentials(**jwt_auth_headers(student_user))
+        api_client.credentials(**jwt_auth_headers(verified_student_user))
         apply_url = reverse("application-list")
 
         # 1. First submission
@@ -348,7 +350,7 @@ class TestS6FullRecruitmentWorkflowE2E:
 
         # Cleanup
         profile.resume.delete(save=False)
-        app = Application.objects.get(student=student_user, opportunity=opp)
+        app = Application.objects.get(student=verified_student_user, opportunity=opp)
         app.resume.delete(save=False)
 
     def test_step_7_recruiter_application_review_access_boundary(
@@ -568,11 +570,12 @@ class TestS6FullRecruitmentWorkflowE2E:
         api_client,
         recruiter_user,
         ipc_admin_user,
-        student_user,
+        verified_student_user,
         verified_company,
         jwt_auth_headers,
     ):
         """Complete seamless 10-step recruitment lifecycle executed in sequence."""
+        now = timezone.now()
         # Setup recruiter
         RecruiterProfile.objects.get_or_create(
             user=recruiter_user,
@@ -581,7 +584,8 @@ class TestS6FullRecruitmentWorkflowE2E:
 
         # Setup student profile + resume
         profile = StudentProfile.objects.create(
-            user=student_user,
+            user=verified_student_user,
+            academic_verified_at=now,
             student_id="E2E_STUDENT_2026",
             department="Computer Science",
             degree_programme="B.Tech",
@@ -594,8 +598,6 @@ class TestS6FullRecruitmentWorkflowE2E:
             ContentFile(b"%PDF-1.7 E2E candidate resume content"),
             save=True,
         )
-
-        now = timezone.now()
 
         # Step 1 & 2: Recruiter auth & creates opportunity
         api_client.credentials(**jwt_auth_headers(recruiter_user))
@@ -635,7 +637,7 @@ class TestS6FullRecruitmentWorkflowE2E:
         assert approve_resp.status_code == status.HTTP_200_OK
 
         # Step 4: Student discovers opportunity
-        api_client.credentials(**jwt_auth_headers(student_user))
+        api_client.credentials(**jwt_auth_headers(verified_student_user))
         disc_resp = api_client.get(reverse("opportunity-list"))
         assert disc_resp.status_code == status.HTTP_200_OK
         ids = [i["id"] for i in disc_resp.data.get("results", disc_resp.data)]
@@ -673,7 +675,7 @@ class TestS6FullRecruitmentWorkflowE2E:
         events.emit(
             "APPLICATION_STATUS_CHANGED",
             {
-                "recipient_id": student_user.id,
+                "recipient_id": verified_student_user.id,
                 "opportunity_title": "Senior Backend Developer",
                 "new_status": "SHORTLISTED",
                 "message": "Congratulations! You have been shortlisted for Senior Backend Developer.",
@@ -689,7 +691,7 @@ class TestS6FullRecruitmentWorkflowE2E:
 
         # Verify notification delivered to student
         notif = Notification.objects.filter(
-            recipient=student_user,
+            recipient=verified_student_user,
             notification_type="APPLICATION_STATUS_CHANGED",
         ).first()
         assert notif is not None

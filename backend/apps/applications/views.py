@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
@@ -15,7 +13,8 @@ from apps.notifications.models import Notification
 from apps.opportunities.eligibility import evaluate_eligibility
 from apps.opportunities.models import Opportunity
 from apps.students.models import StudentProfile
-from apps.students.permissions import IsStudent
+from api.core.permissions import IsStudent
+from apps.recruiters.models import Company
 
 from .models import Application, ApplicationStatusHistory
 from .serializers import (
@@ -56,10 +55,13 @@ class ApplicationViewSet(
             Application.objects.filter(student=self.request.user)
             .select_related("opportunity", "opportunity__company")
             .prefetch_related("status_history", "status_history__changed_by")
+            .order_by("-submitted_at", "-pk")
         )
 
     @transaction.atomic
     def create(self, request, *args, **kwargs):
+        if not request.user.is_verified:
+            raise PermissionDenied("Verify your university email before applying.")
         submission = ApplicationSubmissionSerializer(data=request.data)
         submission.is_valid(raise_exception=True)
         opportunity_id = submission.validated_data["opportunity_id"]
@@ -86,7 +88,7 @@ class ApplicationViewSet(
                 }
             )
 
-        profile = StudentProfile.objects.filter(user=request.user).first()
+        profile = StudentProfile.objects.select_for_update().filter(user=request.user).first()
         if profile is None:
             raise ValidationError(
                 {"profile": "Create your student profile before applying."}
@@ -96,7 +98,7 @@ class ApplicationViewSet(
         if eligibility["eligible"] is not True:
             raise ValidationError({"eligibility": eligibility})
 
-        if not profile.has_resume:
+        if not profile.has_resume or not profile.resume.storage.exists(profile.resume.name):
             raise ValidationError(
                 {
                     "resume": (
@@ -169,10 +171,11 @@ class ApplicationViewSet(
         responses={200: ApplicationSerializer},
     )
     @action(detail=True, methods=["patch", "post"])
+    @transaction.atomic
     def status(self, request, pk=None):
         """Update or transition application status (Recruiter, IPC Admin, or Student withdraw)."""
         application = get_object_or_404(
-            Application.objects.select_related("opportunity", "opportunity__company", "student"),
+            Application.objects.select_for_update(of=("self",)).select_related("opportunity", "opportunity__company", "student"),
             pk=pk,
         )
 
@@ -186,6 +189,8 @@ class ApplicationViewSet(
             profile = getattr(user, "recruiter_profile", None)
             if not profile or profile.company_id != application.opportunity.company_id:
                 raise PermissionDenied("You can only update applications for your own company.")
+            if application.opportunity.company.verification_status != Company.VerificationStatus.VERIFIED:
+                raise PermissionDenied("Only verified companies can review applications.")
         elif is_student:
             pass  # Allowed only for WITHDRAWN below
         elif not is_ipc_admin:

@@ -1,5 +1,3 @@
-from apps.alumni.views import AlumniVerificationView
-from apps.recruiters.views import RecruiterVerificationView
 from django.urls import include, path
 from api.v1.health import HealthView
 
@@ -11,6 +9,8 @@ from apps.accounts.views import (
     PasswordResetConfirmView,
     PasswordResetRequestView,
     RegisterView,
+    StudentEmailConfirmView,
+    StudentEmailResendView,
 )
 
 
@@ -20,6 +20,8 @@ urlpatterns = [
 
     # Authentication routes (Deepak)
     path("auth/register/", RegisterView.as_view(), name="account-register"),
+    path("auth/verify-email/", StudentEmailConfirmView.as_view(), name="student-email-confirm"),
+    path("auth/verify-email/resend/", StudentEmailResendView.as_view(), name="student-email-resend"),
     path("auth/login/", TokenObtainPairView.as_view(), name="token-obtain-pair"),
     path("auth/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
     path(
@@ -47,14 +49,4 @@ urlpatterns = [
     path("recruiters/", include("apps.recruiters.urls")),
     path("ipc/", include("apps.recruiters.ipc_urls")),
 
-    path(
-        "admin/recruiters/<int:id>/verify/",
-        RecruiterVerificationView.as_view(),
-        name="admin-recruiter-verify",
-    ),
-    path(
-        "admin/alumni/<int:id>/verify/",
-        AlumniVerificationView.as_view(),
-        name="admin-alumni-verify",
-    ),
 ]

@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 
+import PageControls from "../components/PageControls";
+import { usePagedRequest } from "../hooks/usePagedRequest";
 import { ApiError, getApiErrorMessage } from "../services/auth";
 import {
   archiveOpportunity,
@@ -143,7 +146,8 @@ export default function RecruiterDashboardPage() {
   const [company, setCompany] = useState<CompanyProfile | null>(null);
   const [companyForm, setCompanyForm] = useState<CompanyForm>(emptyCompany);
   const [companyFormOpen, setCompanyFormOpen] = useState(false);
-  const [opportunities, setOpportunities] = useState<OpportunityRecord[]>([]);
+  const listings = usePagedRequest(company ? getRecruiterOpportunities : null, company?.id);
+  const opportunities = listings.data?.results ?? [];
   const [form, setForm] = useState<OpportunityForm>(emptyOpportunity());
   const [editingId, setEditingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -152,11 +156,7 @@ export default function RecruiterDashboardPage() {
   const [notice, setNotice] = useState("");
 
   const companyVerified = company?.verification_status === "VERIFIED";
-  const counts = useMemo(() => ({
-    draft: opportunities.filter((item) => item.status === "DRAFT").length,
-    pending: opportunities.filter((item) => item.status === "PENDING_APPROVAL").length,
-    published: opportunities.filter((item) => item.status === "PUBLISHED").length,
-  }), [opportunities]);
+  const counts = listings.data?.status_counts;
 
   const loadWorkspace = useCallback(async () => {
     try {
@@ -164,12 +164,10 @@ export default function RecruiterDashboardPage() {
       setCompany(currentCompany);
       setCompanyForm(toCompanyForm(currentCompany));
       setCompanyFormOpen(false);
-      setOpportunities(await getRecruiterOpportunities());
       setError("");
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         setCompany(null);
-        setOpportunities([]);
         setCompanyFormOpen(true);
         setError("");
       } else {
@@ -183,6 +181,7 @@ export default function RecruiterDashboardPage() {
   async function refreshWorkspace() {
     setLoading(true);
     await loadWorkspace();
+    listings.reload();
   }
 
   useEffect(() => {
@@ -211,6 +210,7 @@ export default function RecruiterDashboardPage() {
         ? "Company details updated. Pending and published listings were returned to drafts until IPC verifies the company again."
         : "Company profile created and sent for IPC verification.");
       await loadWorkspace();
+      listings.reload();
     } catch (err) {
       setError(getApiErrorMessage(err));
     } finally {
@@ -247,6 +247,8 @@ export default function RecruiterDashboardPage() {
       }
       resetOpportunityForm();
       await loadWorkspace();
+      if (editingId === null) listings.setPage(1);
+      listings.reload();
     } catch (err) {
       setError(getApiErrorMessage(err));
     } finally {
@@ -265,6 +267,7 @@ export default function RecruiterDashboardPage() {
       await action(id);
       setNotice(message);
       await loadWorkspace();
+      listings.reload();
     } catch (err) {
       setError(getApiErrorMessage(err));
     }
@@ -281,6 +284,7 @@ export default function RecruiterDashboardPage() {
           <p className="workflow-eyebrow">RECRUITER PORTAL</p>
           <h1>Recruiter dashboard</h1>
           <p className="workflow-subtitle">Manage your company and opportunities.</p>
+          {companyVerified && <Link to="/recruiter/applications">Review applicants</Link>}
         </div>
         <button
           className="workflow-button"
@@ -296,9 +300,9 @@ export default function RecruiterDashboardPage() {
       {notice && <div className="workflow-alert success" role="status">{notice}</div>}
 
       <div className="workflow-stat-grid">
-        <div className="workflow-stat"><span>Drafts</span><strong>{counts.draft}</strong></div>
-        <div className="workflow-stat"><span>Awaiting approval</span><strong>{counts.pending}</strong></div>
-        <div className="workflow-stat"><span>Published</span><strong>{counts.published}</strong></div>
+        <div className="workflow-stat"><span>Drafts</span><strong>{counts?.draft ?? "—"}</strong></div>
+        <div className="workflow-stat"><span>Awaiting approval</span><strong>{counts?.pending ?? "—"}</strong></div>
+        <div className="workflow-stat"><span>Published</span><strong>{counts?.published ?? "—"}</strong></div>
       </div>
 
       <section className="workflow-panel">
@@ -369,7 +373,7 @@ export default function RecruiterDashboardPage() {
           <div><h2>Your opportunities</h2><p>Only records associated with your company are shown.</p></div>
           <button className="workflow-button secondary" onClick={() => void refreshWorkspace()}>Refresh</button>
         </div>
-        {opportunities.length === 0 ? (
+        {listings.error ? <p className="workflow-alert error" role="alert">{listings.error}</p> : listings.loading ? <p role="status">Loading opportunities…</p> : opportunities.length === 0 ? (
           <div className="workflow-empty">No opportunities yet. Create your first draft above.</div>
         ) : (
           <div className="workflow-list">
@@ -397,6 +401,7 @@ export default function RecruiterDashboardPage() {
             ))}
           </div>
         )}
+        <PageControls label="Recruiter opportunity pages" page={listings.page} previous={Boolean(listings.data?.previous)} next={Boolean(listings.data?.next)} disabled={listings.loading} onChange={listings.setPage} />
       </section>
     </section>
   );

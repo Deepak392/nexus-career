@@ -1,3 +1,4 @@
+import type { ApiPage } from "./pagination";
 import {
   authenticatedBlobRequest,
   authenticatedRequest,
@@ -105,18 +106,14 @@ export async function getMyReferralRequests(): Promise<ReferralRequest[]> {
 }
 
 export async function searchAlumni(
-  filters: AlumniSearchFilters = {}
-): Promise<{ count: number; results: AlumniSearchResult[] }> {
-  const params = new URLSearchParams();
+  filters: AlumniSearchFilters = {}, page = 1,
+): Promise<ApiPage<AlumniSearchResult>> {
+  const params = new URLSearchParams({ page: String(page) });
   if (filters.company?.trim()) params.set("company", filters.company.trim());
   if (filters.designation?.trim()) params.set("designation", filters.designation.trim());
   if (filters.department?.trim()) params.set("department", filters.department.trim());
   if (filters.available !== undefined) params.set("available", String(filters.available));
-  const query = params.toString();
-  const suffix = query ? `?${query}` : "";
-  return authenticatedRequest<{ count: number; results: AlumniSearchResult[] }>(
-    `/alumni/search/${suffix}`
-  );
+  return authenticatedRequest(`/alumni/search/?${params}`);
 }
 
 export async function createReferralRequest(
@@ -164,13 +161,8 @@ export async function uploadGraduationProof(file: File): Promise<AlumniProfile> 
   });
 }
 
-export async function getPendingAlumniVerifications(): Promise<{
-  count: number;
-  results: AlumniProfile[];
-}> {
-  return authenticatedRequest<{ count: number; results: AlumniProfile[] }>(
-    "/alumni/ipc/pending-verification/"
-  );
+export function getPendingAlumniVerifications(page = 1): Promise<ApiPage<AlumniProfile>> {
+  return authenticatedRequest(`/alumni/ipc/pending-verification/?page=${page}`);
 }
 
 export async function downloadAlumniGraduationProof(id: number): Promise<Blob> {
