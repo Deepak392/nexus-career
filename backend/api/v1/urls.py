@@ -15,8 +15,10 @@ from apps.accounts.views import (
 
 
 urlpatterns = [
-    # Authentication routes (Deepak)
+    # Health check route (Isha F3)
     path("health/", HealthView.as_view(), name="health"),
+
+    # Authentication routes (Deepak)
     path("auth/register/", RegisterView.as_view(), name="account-register"),
     path("auth/login/", TokenObtainPairView.as_view(), name="token-obtain-pair"),
     path("auth/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
