@@ -29,3 +29,8 @@ backups/
 
 # Database Backups
 backups/*.sql
+
+# Local packages and SQLite
+backend/.packages/
+*.sqlite3
+backend/db.sqlite3
