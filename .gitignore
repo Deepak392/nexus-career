@@ -25,7 +25,7 @@ backend/private_media/
 
 # IDE settings
 .vscode/
-backups/backups/*.sql
+backups/
 
 # Database Backups
 backups/*.sql
