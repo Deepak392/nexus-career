@@ -2,11 +2,12 @@
 FROM python:3.12-slim AS builder
 
 ENV PIP_NO_CACHE_DIR=1
+ARG NEXUS_REQUIREMENTS=requirements.txt
 WORKDIR /build
 
 COPY requirements.txt .
 COPY requirements/ ./requirements/
-RUN python -m pip install --prefix=/install -r requirements.txt
+RUN python -m pip install --prefix=/install -r "$NEXUS_REQUIREMENTS"
 
 
 # ---- Stage 2: runtime image ----
