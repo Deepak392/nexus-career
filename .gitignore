@@ -25,6 +25,7 @@ backend/private_media/
 
 # IDE settings
 .vscode/
+backups/
 
 # Database backups (.sql and .dump) can contain personal data
 backups/*

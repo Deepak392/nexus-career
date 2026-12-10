@@ -44,6 +44,9 @@ The backend reads its database connection from `DATABASE_URL` when it is set (fo
 
 On start, the local backend container runs `seed_demo`, which creates demo accounts for every role. They share one password that is written in this repository, and `sys_admin` is a superuser. The command therefore only runs with `DJANGO_DEBUG=true` against a local database (`db`, `localhost` or `127.0.0.1`) and skips itself everywhere else. Never seed a hosted database.
 
+If `DATABASE_URL` is set, it is used instead of these variables. For Neon, use the pooled connection string with `sslmode=require`.
+
+
 ## Hosting (Vercel)
 
 The team decided to host on Vercel (free Hobby plan). Vercel builds from GitHub and does not use the Docker images. On the Hobby plan, only repositories in the owner's own GitHub account can be deployed, so the projects are created under the repository owner's Vercel account.
@@ -73,7 +76,9 @@ Set these in the Vercel dashboard. Never commit them.
 | `PRIVATE_STORAGE_REGION` | Backend | The bucket's region (`auto` for Cloudflare R2) |
 | `PRIVATE_STORAGE_ACCESS_KEY_ID`, `PRIVATE_STORAGE_SECRET_ACCESS_KEY` | Backend | An access key limited to that bucket |
 | `STUDENT_EMAIL_DOMAIN` | Backend | `scds.saiuniversity.edu.in` |
-| `DATABASE_URL` | Backend | The hosted database's pooled connection string. Or set `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGHOST`, `PGPORT` and `PGSSLMODE=require` instead |
+| `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGHOST`, `PGPORT` | Backend | From the hosted database |
+| `PGSSLMODE` | Backend | `require` |
+| `DJANGO_SECURE_HSTS_SECONDS` | Backend | Optional. Defaults to `31536000` when debug is off |
 | `EMAIL_HOST` | Backend | SMTP server of the chosen mail provider |
 | `EMAIL_PORT` | Backend | `587` |
 | `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | Backend | SMTP login from the provider |
@@ -163,5 +168,5 @@ The backend image starts gunicorn by default. Docker Compose replaces that with 
 ## Still to define
 
 - Backup schedule and retention period for the hosted database (the SRS requires a retention policy)
-- Which S3-compatible provider holds the private bucket (for example Cloudflare R2, AWS S3 or Supabase Storage)
+- Resume storage service
 - Structured logging and monitoring (SRS 12.3, point 7)
