@@ -1,79 +1,221 @@
 # Nexus Career
 
-Nexus Career is a university careers platform for discovering jobs and internships and supporting student, recruiter, IPC, and alumni workflows.
+**A Centralized Jobs, Internships, Eligibility & Alumni Referral Platform**
 
-The repository is under active development. Implemented increments include JWT authentication and role-based access, student and alumni profiles, recruiter/company verification, opportunity approval and discovery, profile-based eligibility checks, private PDF resume handling, platform applications and tracking, in-app notifications, alumni verification, and alumni referral workflows. Recruiter/IPC application review, broader administrative analytics, report exports, and email reminders remain follow-on work.
+Nexus Career is a university-focused career management platform designed to streamline placements by connecting students, recruiters, alumni, and the Internship and Placement Cell (IPC) through a centralized digital ecosystem.
 
-## Technology stack
+Students can discover opportunities, evaluate eligibility, manage applications, and connect with verified alumni for professional guidance and referrals. Recruiters and placement administrators manage opportunities and recruitment workflows through role-based interfaces.
 
-| Area | Technology |
+> **Project Status:** Active development. Core backend workflows have been implemented incrementally, with frontend integration and additional recruitment features continuing.
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Key Features](#key-features)
+- [User Roles](#user-roles)
+- [Technology Stack](#technology-stack)
+- [System Architecture](#system-architecture)
+- [Repository Structure](#repository-structure)
+- [Getting Started](#getting-started)
+- [API Documentation](#api-documentation)
+- [Testing and Quality Assurance](#testing-and-quality-assurance)
+- [Development Workflow](#development-workflow)
+- [Security](#security)
+- [Project Documentation](#project-documentation)
+- [Roadmap](#roadmap)
+
+## Overview
+
+Traditional placement processes often involve fragmented communication, manually checking eligibility, scattered opportunity listings, and limited alumni engagement.
+
+Nexus Career addresses these challenges through a centralized platform for job and internship discovery, academic eligibility verification, resume management, applications, recruitment workflows, alumni networking, referrals, and placement administration.
+
+The platform follows a modular architecture, allowing individual features to be developed, tested, and extended independently.
+
+## Key Features
+
+### Student Portal
+
+- Student registration and JWT-based authentication.
+- Academic and professional profile management.
+- Resume upload and management.
+- Job and internship discovery.
+- Opportunity eligibility checking against academic criteria.
+- Explanations for unmet or missing eligibility requirements.
+- Platform-based application submission.
+- Application tracking and status history.
+- Verified alumni discovery.
+- Alumni referral requests.
+- In-app notifications.
+
+### Opportunity Management
+
+- Job and internship listings.
+- Opportunity details and eligibility criteria.
+- Application deadlines and publication states.
+- Recruiter-controlled opportunity workflows.
+- IPC approval and publishing workflows.
+- Public discovery of published and unexpired opportunities.
+
+### Eligibility Management
+
+Students can evaluate eligibility against configured opportunity criteria, including CGPA, graduation year, degree programme, department, and required skills. The system identifies satisfied, unmet, and missing criteria to help students understand their eligibility before applying.
+
+### Application Management
+
+- Authenticated platform application submission.
+- Duplicate application prevention.
+- Private preservation of the resume used at submission.
+- Application tracking and status history.
+- Deadline and opportunity-state validation.
+
+For external opportunities, students are redirected to the configured application URL. Nexus Career does not claim to track applications submitted externally.
+
+### Alumni Network & Referrals
+
+- Alumni profile management.
+- Graduation proof submission.
+- IPC-controlled alumni verification.
+- Verified alumni directory.
+- Referral availability management.
+- Student referral requests with opportunity links, resumes, and messages.
+- Referral acceptance, rejection, and additional-information workflows.
+- Referral status tracking and history.
+- In-app referral notifications.
+- Alumni engagement metrics.
+
+### Recruiter & IPC Workflows
+
+- Company and recruiter verification.
+- Opportunity creation and management.
+- Opportunity approval workflows.
+- Role-based access control.
+- Administrative oversight of recruitment processes.
+
+Additional recruiter application-review and administrative reporting capabilities are part of the broader project scope and should be considered separately from currently documented implementation.
+
+## User Roles
+
+| Role | Responsibilities |
 |---|---|
-| Backend | Python 3.12, Django 5.2, Django REST Framework |
-| Authentication | Simple JWT |
-| API documentation | drf-spectacular (OpenAPI, Swagger UI, ReDoc) |
-| Database | PostgreSQL 17 |
-| Frontend | React 19, TypeScript, React Router, Vite |
-| Local infrastructure | Docker Compose |
-| Quality checks | Django tests, pytest (development), Ruff, ESLint, TypeScript build |
-| CI | GitHub Actions |
+| Student | Manage profile, discover opportunities, evaluate eligibility, apply, track applications, and request referrals. |
+| Recruiter | Manage company information and recruitment opportunities through authorized workflows. |
+| Alumni | Maintain professional profiles, manage referral availability, and respond to student referral requests. |
+| IPC Administrator | Verify alumni and recruiters, approve opportunities, and oversee placement workflows. |
+| System Administrator | Maintain infrastructure, configuration, and technical operations. |
 
-## Repository layout
+Access to protected resources is controlled through backend authentication and authorization.
+
+## Technology Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 19 |
+| Language | TypeScript |
+| Frontend tooling | Vite |
+| Routing | React Router |
+| Backend | Python 3.12 |
+| Backend framework | Django 5.2 |
+| API framework | Django REST Framework |
+| Authentication | Simple JWT |
+| Database | PostgreSQL 17 |
+| API documentation | drf-spectacular / OpenAPI |
+| Infrastructure | Docker and Docker Compose |
+| Backend quality | Django tests, pytest, Ruff |
+| Frontend quality | ESLint, TypeScript, production build |
+| CI/CD | GitHub Actions |
+
+## System Architecture
+
+Nexus Career follows a modular client-server architecture.
+
+```text
+                    USERS
+      Students | Recruiters | Alumni | IPC
+                       |
+                       v
+              React + TypeScript
+                  Frontend
+                       |
+                  REST API
+                       |
+                       v
+             Django REST Framework
+                       |
+          +------------+-------------+
+          |            |             |
+          v            v             v
+     Accounts     Opportunities   Applications
+          |            |             |
+          v            v             v
+       Students      Eligibility   Notifications
+          |
+          v
+       Alumni & Referrals
+          |
+          v
+       PostgreSQL Database
+```
+
+The backend provides centralized business logic, authentication, validation, and access control. PostgreSQL stores persistent application data. Resume files and alumni verification documents are handled through private file-access workflows.
+
+## Repository Structure
 
 ```text
 nexus-career/
-├── .github/workflows/       # CI and code-quality workflows
+├── .github/
+│   └── workflows/          # CI and quality workflows
 ├── backend/
 │   ├── api/
-│   │   ├── core/            # Shared API utilities, pagination
-│   │   └── v1/              # Versioned API routes
+│   │   ├── core/
+│   │   └── v1/
 │   ├── apps/
-│   │   ├── accounts/        # Custom user model and JWT authentication
-│   │   ├── students/        # Student profile API
-│   │   ├── alumni/          # Alumni verification, directory and referral workflows
-│   │   ├── recruiters/      # Company verification and recruiter opportunity workflows
-│   │   ├── opportunities/   # Opportunity lifecycle, eligibility and discovery
-│   │   ├── applications/    # Platform applications and status history
-│   │   └── notifications/  # Per-user in-app notification inbox
-│   ├── config/              # Django settings and entry points
-│   ├── requirements/        # Runtime and development dependency sets
-│   ├── tests/               # Cross-module backend tests
+│   │   ├── accounts/       # Authentication and user management
+│   │   ├── students/       # Student profiles
+│   │   ├── alumni/         # Alumni verification and referrals
+│   │   ├── recruiters/     # Recruiter and company workflows
+│   │   ├── opportunities/  # Opportunity lifecycle and eligibility
+│   │   ├── applications/   # Applications and status history
+│   │   └── notifications/  # In-app notifications
+│   ├── config/             # Django configuration
+│   ├── requirements/       # Dependency configurations
+│   ├── tests/              # Backend tests
 │   ├── Dockerfile
 │   ├── manage.py
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
-│   │   ├── features/opportunities/
-│   │   ├── mocks/            # Demo opportunity data; API integration pending
+│   │   ├── features/
+│   │   ├── mocks/
 │   │   └── ...
 │   ├── package.json
 │   └── vite.config.ts
-├── docs/                    # Project requirements and technical documentation
+├── docs/                   # Technical and project documentation
 ├── .env.example
-└── docker-compose.yml
+├── docker-compose.yml
+└── README.md
 ```
 
-## Prerequisites
+## Getting Started
 
-Install:
+### Prerequisites
 
 - Git
-- Docker Desktop with Docker Compose
-- Python 3.12 (for running Django directly on Windows/macOS/Linux)
-- Node.js 24 and npm (for the Vite frontend)
+- Docker Desktop
+- Python 3.12
+- Node.js 24 and npm
 - Visual Studio Code (recommended)
 
-You do not need a host PostgreSQL installation when using the provided Docker Compose database service.
+Docker Compose provides PostgreSQL, so a separate local PostgreSQL installation is not required.
 
-## Quick start: run the full application locally
-
-### 1. Clone the repository
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/Deepak392/nexus-career.git
 cd nexus-career
 ```
 
-### 2. Create your local environment file
+### 2. Configure Environment Variables
 
 Windows PowerShell:
 
@@ -81,45 +223,25 @@ Windows PowerShell:
 Copy-Item .env.example .env
 ```
 
-macOS/Linux:
+Linux/macOS:
 
 ```bash
 cp .env.example .env
 ```
 
-Open `.env`. Replace the example passwords and local-only Django secret with values for your machine. Keep `.env` private; never commit it. If you change the PostgreSQL password, keep `POSTGRES_PASSWORD` and `PGPASSWORD` in sync for both Docker and host-side development.
+Configure the required environment variables in `.env`. Do not commit secrets, credentials, or production configuration to GitHub.
 
-### 3. Build and start PostgreSQL and Django
-
-Make sure Docker Desktop is running, then run from the repository root:
+### 3. Start Backend and Database
 
 ```bash
 docker compose up -d --build
-```
-
-Apply database migrations:
-
-```bash
 docker compose exec backend python manage.py migrate
-```
-
-Create an administrator account:
-
-```bash
 docker compose exec backend python manage.py createsuperuser
 ```
 
-Backend URLs:
+### 4. Start the Frontend
 
-- Django: http://localhost:8000/
-- Django admin: http://localhost:8000/admin/
-- OpenAPI schema: http://localhost:8000/api/schema/
-- Swagger UI: http://localhost:8000/api/docs/
-- ReDoc: http://localhost:8000/api/redoc/
-
-### 4. Start the frontend
-
-Open a second terminal:
+Open a separate terminal:
 
 ```bash
 cd frontend
@@ -127,200 +249,199 @@ npm ci
 npm run dev
 ```
 
-Vite prints the local URL; the default is http://localhost:5173/.
+Vite will display the local development URL, typically http://localhost:5173/.
 
-The frontend uses the Django REST API for authentication, opportunity discovery, student applications, recruiter/IPC workflows, notifications, and alumni/referral workflows. Configure `VITE_API_BASE_URL` when the backend is not available at `http://localhost:8000/api/v1`.
+### 5. Access the Backend
 
-## Run the backend directly in VS Code (database in Docker)
-
-This workflow is useful when you want Python breakpoints and Django reloads in VS Code while keeping PostgreSQL in Docker.
-
-Start only PostgreSQL from the repository root:
-
-```bash
-docker compose up -d db
-```
-
-Create and activate a virtual environment:
-
-Windows PowerShell (from `backend/`):
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-```
-
-macOS/Linux (from `backend/`):
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-Install the development dependencies:
-
-```bash
-python -m pip install --upgrade pip
-pip install -r requirements/development.txt
-```
-
-The root `.env` file is loaded by Django. For host-side connections it uses `PGHOST=127.0.0.1` and `PGPORT=5433`, because Compose publishes PostgreSQL on port 5433.
-
-From `backend/`, run:
-
-```bash
-python manage.py check
-python manage.py migrate
-python manage.py createsuperuser
-python manage.py runserver
-```
-
-Open http://127.0.0.1:8000/. Keep the backend terminal running and start the frontend in a separate terminal as described above.
-
-## Backend API routes currently registered
-
-| Route | Purpose |
+| Service | URL |
 |---|---|
-| `POST /api/v1/auth/register/` | Student registration (configured university email domain) |
-| `POST /api/v1/auth/login/` | Obtain JWT access and refresh tokens |
-| `POST /api/v1/auth/refresh/` | Refresh an access token |
-| `GET /api/v1/auth/me/` | Get the authenticated user's profile |
-| `POST /api/v1/auth/logout/` | Blacklist a refresh token |
-| `POST /api/v1/auth/password-reset/` | Request a one-time password reset link by email |
-| `POST /api/v1/auth/password-reset/confirm/` | Validate a reset token and set a new password |
-| `GET/POST/PUT/PATCH /api/v1/students/profile/` | Manage the authenticated student's profile |
-| `GET/POST/PUT/PATCH /api/v1/alumni/profile/` | Manage the authenticated alumnus profile |
-| `GET /api/v1/alumni/search/` | Search verified alumni |
-| `POST /api/v1/alumni/graduation-proof/` | Submit private PDF graduation evidence |
-| `GET /api/v1/alumni/ipc/pending-verification/` | List alumni awaiting IPC verification |
-| `GET /api/v1/alumni/ipc/{id}/proof/` | Download proof (IPC only) |
-| `POST /api/v1/alumni/ipc/{id}/verify/` | Verify an alumni profile (IPC only) |
-| `POST /api/v1/alumni/ipc/{id}/reject/` | Reject an alumni profile with a reason (IPC only) |
-| `GET/POST /api/v1/alumni/referral-requests/` | List own referrals or submit a student referral request |
-| `GET /api/v1/alumni/referral-requests/{id}/` | Retrieve a referral visible to the requesting participant |
-| `POST /api/v1/alumni/referral-requests/{id}/{action}/` | Accept, decline, request/respond to information, or mark referred |
-| `GET /api/v1/alumni/referral-requests/{id}/resume/` | Download a referral resume (participants only) |
-| `GET /api/v1/alumni/metrics/` | Read the authenticated alumnus's engagement metrics |
-| `GET /api/v1/notifications/` | List the authenticated user's notifications |
-| `POST /api/v1/notifications/{id}/read/` | Mark an owned notification as read |
-| `GET /api/v1/opportunities/` | List published, unexpired opportunities |
-| `GET /api/v1/opportunities/{id}/` | Retrieve a published opportunity |
+| Backend | http://localhost:8000/ |
+| Django Admin | http://localhost:8000/admin/ |
+| OpenAPI Schema | http://localhost:8000/api/schema/ |
+| Swagger UI | http://localhost:8000/api/docs/ |
+| ReDoc | http://localhost:8000/api/redoc/ |
 
-Opportunity write and approval actions use the authenticated recruiter and IPC routes under `/api/v1/recruiters/` and `/api/v1/ipc/`. The public opportunity endpoints remain read-only and expose published, unexpired listings only.
+## API Documentation
 
-## Tests and quality checks
+The backend exposes a versioned REST API under `/api/v1/`.
 
-Run the Django backend test suite:
+### Authentication
+
+| Endpoint | Method | Description |
+|---|---|---|
+| `/auth/register/` | POST | Student registration |
+| `/auth/login/` | POST | Obtain JWT tokens |
+| `/auth/refresh/` | POST | Refresh access token |
+| `/auth/me/` | GET | Retrieve authenticated user |
+| `/auth/logout/` | POST | Invalidate refresh token |
+| `/auth/password-reset/` | POST | Request password reset |
+| `/auth/password-reset/confirm/` | POST | Confirm password reset |
+
+### Student Profiles
+
+| Endpoint | Methods | Description |
+|---|---|---|
+| `/students/profile/` | GET, POST, PUT, PATCH | Manage student profile |
+
+### Alumni
+
+| Endpoint | Methods | Description |
+|---|---|---|
+| `/alumni/profile/` | GET, POST, PUT, PATCH | Manage alumni profile |
+| `/alumni/search/` | GET | Search verified alumni |
+| `/alumni/graduation-proof/` | POST | Submit graduation evidence |
+| `/alumni/metrics/` | GET | View alumni engagement metrics |
+
+### Referrals
+
+| Endpoint | Methods | Description |
+|---|---|---|
+| `/alumni/referral-requests/` | GET, POST | List and create referral requests |
+| `/alumni/referral-requests/{id}/` | GET | Retrieve a referral |
+| `/alumni/referral-requests/{id}/{action}/` | POST | Perform an authorized referral action |
+| `/alumni/referral-requests/{id}/resume/` | GET | Download referral resume |
+
+### Notifications
+
+| Endpoint | Methods | Description |
+|---|---|---|
+| `/notifications/` | GET | Retrieve notifications |
+| `/notifications/{id}/read/` | POST | Mark notification as read |
+
+### Opportunities
+
+| Endpoint | Methods | Description |
+|---|---|---|
+| `/opportunities/` | GET | Discover published opportunities |
+| `/opportunities/{id}/` | GET | Retrieve opportunity details |
+
+Recruiter and IPC opportunity-management actions are exposed through their respective authenticated routes. For the complete API contract, use the generated OpenAPI schema and Swagger UI.
+
+## Testing and Quality Assurance
+
+### Backend Tests
+
+Run the Django test suite:
 
 ```bash
-# From the repository root, with Docker services running:
 docker compose exec backend python manage.py test
 ```
 
-Or run locally from `backend/` with the virtual environment activated:
+Or, from the backend directory with the virtual environment activated:
 
 ```bash
 python manage.py test
 ```
 
-Optional pytest-based development tests:
+Optional pytest workflow:
 
 ```bash
-# From backend/
 pytest
 ```
 
-Frontend checks:
+### Frontend Quality Checks
+
+From the frontend directory:
 
 ```bash
-# From frontend/
 npm ci
 npm run lint
 npm run build
 ```
 
-CI runs backend dependency verification, Django system checks, migration checks, backend tests, frontend lint, and the frontend production build for pull requests and pushes to `main`.
+### Automated CI
 
-## Useful Docker commands
+GitHub Actions is configured to perform backend dependency verification, Django checks, migration checks, backend tests, frontend linting, and production build validation.
 
-Run the stack:
+## Development Workflow
 
-```bash
-docker compose up -d
-```
+The project follows a collaborative Git-based development workflow:
 
-View service status and logs:
+1. Synchronize your local branch with `main`.
+2. Create a focused feature or bug-fix branch.
+3. Implement the assigned module or functionality.
+4. Add or update automated tests.
+5. Run the relevant quality checks.
+6. Submit a pull request against `main`.
+7. Review the implementation and CI results.
+8. Merge after approval and required checks pass.
 
-```bash
-docker compose ps
-docker compose logs -f backend
-docker compose logs -f db
-```
-
-Stop containers (keeps the database volume):
-
-```bash
-docker compose down
-```
-
-Delete the local database volume (destructive; removes local database data):
+Example:
 
 ```bash
-docker compose down -v
+git checkout main
+git pull origin main
+git checkout -b feature/alumni-referrals
+
+# Implement changes
+
+git add .
+git commit -m "feat: improve alumni referral workflow"
+git push -u origin feature/alumni-referrals
 ```
 
-## Development workflow
+## Security
 
-1. Update your local `main` branch before starting work.
-2. Create a focused branch such as `feature/<module-name>` or `fix/<issue-name>`.
-3. Keep each change scoped to one module or concern.
-4. Add/update tests and run the relevant checks.
-5. Open a pull request against `main`; merge only after review and required CI checks pass.
+Security is an integral part of the platform architecture.
 
-## Configuration notes
+- JWT-based authentication.
+- Role-based access control.
+- Backend-enforced authorization.
+- Restricted access to application and referral records.
+- Private resume and graduation-proof access.
+- Secure password-reset workflows.
+- Environment-based configuration and secrets.
+- Input validation and controlled error handling.
+- Organization-level recruiter access restrictions.
 
-- `POSTGRES_PASSWORD` is used by the PostgreSQL container.
-- `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGHOST`, and `PGPORT` configure Django's database connection.
-- `STUDENT_EMAIL_DOMAIN` configures the allowed domain for student registration. The default is `scds.saiuniversity.edu.in`; confirm this with the university before production use.
-- `CORS_ALLOWED_ORIGINS` configures allowed frontend development origins.
-- `FRONTEND_BASE_URL` is the public frontend origin used to build password reset links.
-- `PASSWORD_RESET_TIMEOUT` controls reset-link validity in seconds (default: 1800 / 30 minutes).
-- `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, and `DEFAULT_FROM_EMAIL` configure password-reset email delivery. The local example uses Django's console email backend, so the reset URL is printed in backend logs. Configure SMTP before deploying.
-- `DJANGO_SECRET_KEY` must be a private, sufficiently long random value outside local debug development.
+Production deployment must use HTTPS and appropriately configured secrets, storage, and email infrastructure.
 
-## Project status
+## Project Documentation
 
-Nexus Career is an active university software-engineering project. Refer to the SRS and the module-specific documentation in `docs/` for the intended product scope. The repository's implemented API surface is narrower than the full SRS and is being expanded incrementally. See [Sprint 1–3 delivery notes](docs/sprint-1-3-delivery.md) for implemented scope, SRS traceability, and remaining work.
+Refer to the `docs/` directory for detailed implementation and technical documentation.
 
+| Document | Description |
+|---|---|
+| [Student Eligibility and Applications](docs/student-eligibility-and-applications.md) | Eligibility evaluation, application workflow, and API details |
+| [Alumni Referrals and Verification](docs/alumni-referrals-and-verification.md) | Alumni verification, referral lifecycle, and access controls |
+| [Sprint 1–3 Delivery Notes](docs/sprint-1-3-delivery.md) | Delivered functionality, SRS traceability, and remaining implementation work |
 
-## Student eligibility and applications
+## Roadmap
 
-Students can maintain their academic profile and PDF resume at /profile. The opportunity detail page now checks CGPA, graduation year, degree programme, department, and required skills against the published criteria. It explains each matching, unmet, or missing requirement before enabling application.
+The broader project specification identifies the following areas for continued development and enhancement:
 
-Platform applications are submitted through the authenticated API and retain a private copy of the resume used at submission. Students can track their applications at /applications. External opportunities link directly to the recruiter's configured application URL; Nexus Career does not claim to track an external submission.
+- Complete frontend integration across student, recruiter, alumni, and IPC workflows.
+- Expand recruiter application-review and recruitment-status management.
+- Strengthen administrative dashboards and placement analytics.
+- Implement report exports and additional administrative capabilities.
+- Improve opportunity personalization and discovery.
+- Expand notification and deadline-reminder workflows.
+- Enhance automated testing, security validation, and deployment readiness.
+- Refine responsive UI and establish a consistent enterprise-grade design system.
 
-See docs/student-eligibility-and-applications.md for the API contract and workflow details.
+Feature availability may vary by development branch and deployment environment.
 
+## Contributing
 
-## Alumni verification and referrals
+Contributions from project team members should follow the agreed issue, branch, review, and CI workflow.
 
-Alumni can submit a private PDF graduation proof from their profile. IPC administrators review pending submissions in the IPC dashboard and can verify or reject a profile with a recorded reason. Only verified alumni who have enabled referral availability appear in the student directory.
+Before submitting a pull request:
 
-Students can search the verified alumni directory and submit referral requests with a target opportunity URL, PDF resume and message. Alumni can accept or decline requests, ask for additional information, and mark accepted requests as referred. Both participants can view the request history; resume downloads are limited to the student and assigned alumnus. Referral events generate in-app notifications.
+- Keep changes modular.
+- Follow existing coding conventions.
+- Add meaningful tests.
+- Update relevant documentation.
+- Avoid committing credentials or generated artifacts.
+- Ensure the required checks pass.
 
-See [docs/alumni-referrals-and-verification.md](docs/alumni-referrals-and-verification.md) for the workflow and API details.
+## License
 
+This repository is maintained as an academic software engineering project.
 
-## Password recovery
+Add an explicit open-source license if redistribution or external contributions are intended.
 
-The login page links to **Forgot password?**. Users enter the email address registered to their account and receive a one-time link to the frontend reset page. The API deliberately returns the same confirmation for registered and unregistered email addresses to avoid disclosing account membership.
+---
 
-Reset links expire after 30 minutes by default, are single-use, and are validated by Django's password-reset token generator. New passwords are checked against the configured Django password validators. After a successful reset, outstanding JWT refresh tokens for that account are blacklisted.
+**Repository:** https://github.com/Deepak392/nexus-career
 
-For local development, use the console email backend configured in `.env.example`. Submit the forgot-password form and inspect the backend output:
-
-```powershell
-docker compose logs --tail=100 backend
-```
-
-Open the `/reset-password?uid=...&token=...` URL printed in the email body. For production, set `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, configure the SMTP variables, set `FRONTEND_BASE_URL` to the deployed frontend origin, and use HTTPS.
+**Nexus Career — Connecting Students, Opportunities, and Alumni.**
