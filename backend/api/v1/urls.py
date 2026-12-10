@@ -15,6 +15,7 @@ from apps.accounts.views import (
 
 
 urlpatterns = [
+    # Health check route (Isha F3)
     path("health/", HealthView.as_view(), name="health"),
 
     # Authentication routes (Deepak)
