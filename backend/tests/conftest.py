@@ -1,3 +1,4 @@
+from django.core.files.uploadedfile import SimpleUploadedFile
 from apps.accounts.models import User
 from itertools import count
 
@@ -96,7 +97,6 @@ def system_admin_user(role_user_factory):
     return role_user_factory("System Admin")
 
 from rest_framework_simplejwt.tokens import RefreshToken
-from api.core.audit import clear_audit_logs
 from apps.recruiters.models import Company, RecruiterProfile
 from apps.alumni.models import AlumniProfile
 
@@ -107,13 +107,6 @@ def jwt_auth_headers():
         refresh = RefreshToken.for_user(user)
         return {"HTTP_AUTHORIZATION": f"Bearer {refresh.access_token}"}
     return _headers
-
-
-@pytest.fixture(autouse=True)
-def reset_audit_log_store():
-    clear_audit_logs()
-    yield
-    clear_audit_logs()
 
 
 @pytest.fixture
@@ -150,13 +143,15 @@ def pending_recruiter(company_factory, recruiter_user):
 
 
 @pytest.fixture
-def pending_alumni_profile(db, user_factory):
+def pending_alumni_profile(db, user_factory, settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
     alumni_user = user_factory(role=User.Role.ALUMNI)
     profile = AlumniProfile.objects.create(
         user=alumni_user,
         department="Computer Science",
         degree_programme="B.Tech",
         graduation_year=2023,
+        graduation_proof=SimpleUploadedFile("graduation.pdf", b"%PDF-1.7\nproof", content_type="application/pdf"),
         current_company="Tech Solutions",
         designation="Software Engineer",
         industry="Technology",

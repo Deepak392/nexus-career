@@ -42,6 +42,18 @@ class NotificationAPITests(APITestCase):
         self.assertEqual(response.data["count"], 1)
         self.assertEqual(response.data["results"][0]["id"], self.own_notification.pk)
 
+    def test_unread_count_covers_all_pages(self):
+        Notification.objects.create(
+            recipient=self.own_notification.recipient,
+            notification_type=Notification.NotificationType.APPLICATION_STATUS_UPDATED,
+            title="Status updated", message="Application is under review.",
+        )
+        self.client.force_authenticate(user=self.own_notification.recipient)
+        response = self.client.get(reverse("notification-list"), {"page": 2, "page_size": 1})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data["results"]), 1)
+        self.assertEqual(response.data["unread_count"], 2)
+
     def test_student_can_mark_own_notification_read(self):
         self.client.force_authenticate(user=self.student)
         response = self.client.post(

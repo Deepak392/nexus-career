@@ -11,12 +11,16 @@ from apps.accounts.views import (
     PasswordResetConfirmView,
     PasswordResetRequestView,
     RegisterView,
+    StudentEmailConfirmView,
+    StudentEmailResendView,
 )
 
 
 urlpatterns = [
     path("health/", HealthView.as_view(), name="health"),
     path("auth/register/", RegisterView.as_view(), name="account-register"),
+    path("auth/verify-email/", StudentEmailConfirmView.as_view(), name="student-email-confirm"),
+    path("auth/verify-email/resend/", StudentEmailResendView.as_view(), name="student-email-resend"),
     path("auth/login/", TokenObtainPairView.as_view(), name="token-obtain-pair"),
     path("auth/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
     path(

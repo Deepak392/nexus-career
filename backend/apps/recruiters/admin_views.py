@@ -22,7 +22,7 @@ class PendingCompanyListView(generics.ListAPIView):
     def get_queryset(self):
         return Company.objects.filter(
             verification_status=Company.VerificationStatus.PENDING
-        ).order_by("created_at")
+        ).order_by("created_at", "pk")
 
 
 class CompanyVerifyView(APIView):
@@ -116,7 +116,7 @@ class PendingOpportunityListView(generics.ListAPIView):
         return (
             Opportunity.objects.filter(status=Opportunity.Status.PENDING_APPROVAL)
             .select_related("company", "created_by")
-            .order_by("created_at")
+            .order_by("created_at", "pk")
         )
 
 

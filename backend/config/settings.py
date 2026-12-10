@@ -180,6 +180,26 @@ DEFAULT_FROM_EMAIL = os.getenv(
 
 # Keep resume files outside static/public URL routing.
 MEDIA_ROOT = Path(os.environ.get("PRIVATE_MEDIA_ROOT", BASE_DIR / "private_media"))
+PRIVATE_MEDIA_BUCKET = os.getenv("PRIVATE_MEDIA_BUCKET", "").strip()
+if os.getenv("VERCEL") == "1" and not PRIVATE_MEDIA_BUCKET:
+    raise ImproperlyConfigured("Set PRIVATE_MEDIA_BUCKET for durable private uploads on Vercel.")
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+if PRIVATE_MEDIA_BUCKET:
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": PRIVATE_MEDIA_BUCKET,
+            "region_name": os.getenv("PRIVATE_MEDIA_REGION") or None,
+            "endpoint_url": os.getenv("PRIVATE_MEDIA_ENDPOINT_URL") or None,
+            "default_acl": None,
+            "custom_domain": None,
+            "querystring_auth": True,
+            "querystring_expire": 60,
+        },
+    }
 DATA_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -194,6 +214,8 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "password_reset": "5/hour",
         "password_reset_confirm": "10/hour",
+        "student_email_resend": "5/hour",
+        "student_email_confirm": "20/hour",
     },
 }
 

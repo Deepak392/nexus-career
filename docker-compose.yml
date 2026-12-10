@@ -22,7 +22,6 @@ services:
       dockerfile: Dockerfile
     command: >
       sh -c "python manage.py migrate --noinput &&
-             python manage.py seed_demo &&
              python manage.py runserver 0.0.0.0:8000"
     environment:
       DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
@@ -40,7 +39,7 @@ services:
       EMAIL_TIMEOUT: ${EMAIL_TIMEOUT:-10}
       DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-no-reply@nexus-career.local}
       PASSWORD_RESET_TIMEOUT: ${PASSWORD_RESET_TIMEOUT:-1800}
-      PRIVATE_MEDIA_ROOT: ${PRIVATE_MEDIA_ROOT:-/var/lib/nexus/private_media}
+      PRIVATE_MEDIA_ROOT: /var/lib/nexus/private_media
       PGDATABASE: nexus_career
       PGUSER: nexus_user
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
@@ -50,7 +49,7 @@ services:
       - "8000:8000"
     volumes:
       - ./backend:/app
-      - private_media_data:/app/private_media
+      - private_media_data:/var/lib/nexus/private_media
     depends_on:
       db:
         condition: service_healthy

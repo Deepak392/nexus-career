@@ -18,6 +18,12 @@ class Application(models.Model):
         REJECTED = "REJECTED", "Rejected"
         WITHDRAWN = "WITHDRAWN", "Withdrawn"
 
+    REVIEW_TRANSITIONS = {
+        Status.SUBMITTED: (Status.UNDER_REVIEW, Status.REJECTED),
+        Status.UNDER_REVIEW: (Status.SHORTLISTED, Status.REJECTED),
+        Status.SHORTLISTED: (Status.SELECTED, Status.REJECTED),
+    }
+
     student = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

@@ -1,4 +1,5 @@
 
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 
 from rest_framework import generics, mixins, permissions
@@ -26,8 +27,11 @@ class StudentProfileView(
 
     def get_object(self):
         self.check_student_role()
+        profiles = StudentProfile.objects.all()
+        if self.request.method in {"PUT", "PATCH"}:
+            profiles = profiles.select_for_update()
         return get_object_or_404(
-            StudentProfile,
+            profiles,
             user=self.request.user,
         )
 
@@ -44,9 +48,11 @@ class StudentProfileView(
 
         return self.create(request, *args, **kwargs)
 
+    @transaction.atomic
     def put(self, request, *args, **kwargs):
         return self.update(request, *args, **kwargs)
 
+    @transaction.atomic
     def patch(self, request, *args, **kwargs):
         return self.partial_update(request, *args, **kwargs)
 

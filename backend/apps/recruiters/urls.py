@@ -1,9 +1,12 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from apps.applications.recruiter_views import RecruiterApplicationViewSet
+
 from .views import CompanyProfileView, RecruiterOpportunityViewSet
 
 router = DefaultRouter()
+router.register("applications", RecruiterApplicationViewSet, basename="recruiter-application")
 router.register(
     "opportunities",
     RecruiterOpportunityViewSet,

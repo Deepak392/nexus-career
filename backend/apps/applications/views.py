@@ -1,11 +1,9 @@
-from pathlib import Path
-
 from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import mixins, permissions, status, viewsets
-from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from apps.notifications.models import Notification
@@ -38,10 +36,13 @@ class ApplicationViewSet(
             Application.objects.filter(student=self.request.user)
             .select_related("opportunity", "opportunity__company")
             .prefetch_related("status_history", "status_history__changed_by")
+            .order_by("-submitted_at", "-pk")
         )
 
     @transaction.atomic
     def create(self, request, *args, **kwargs):
+        if not request.user.is_verified:
+            raise PermissionDenied("Verify your university email before applying.")
         submission = ApplicationSubmissionSerializer(data=request.data)
         submission.is_valid(raise_exception=True)
         opportunity_id = submission.validated_data["opportunity_id"]
@@ -68,7 +69,7 @@ class ApplicationViewSet(
                 }
             )
 
-        profile = StudentProfile.objects.filter(user=request.user).first()
+        profile = StudentProfile.objects.select_for_update().filter(user=request.user).first()
         if profile is None:
             raise ValidationError(
                 {"profile": "Create your student profile before applying."}
@@ -78,7 +79,7 @@ class ApplicationViewSet(
         if eligibility["eligible"] is not True:
             raise ValidationError({"eligibility": eligibility})
 
-        if not profile.has_resume:
+        if not profile.has_resume or not profile.resume.storage.exists(profile.resume.name):
             raise ValidationError(
                 {
                     "resume": (

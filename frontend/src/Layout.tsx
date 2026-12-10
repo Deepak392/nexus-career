@@ -34,7 +34,8 @@ const navigationByRole: Record<string, NavigationLink[]> = {
   ],
   RECRUITER: [
     { to: "/", label: "Overview", icon: "⌂", end: true },
-    { to: "/recruiter", label: "Recruiter workspace", icon: "▣" },
+    { to: "/recruiter", label: "Recruiter workspace", icon: "▣", end: true },
+    { to: "/recruiter/applications", label: "Applicants", icon: "▤" },
     { to: "/opportunities", label: "Browse opportunities", icon: "◇" },
   ],
   IPC_ADMIN: [
@@ -57,8 +58,12 @@ function areaLabel(pathname: string): string {
   if (pathname.startsWith("/referrals")) return "My referrals";
   if (pathname.startsWith("/notifications")) return "Notifications";
   if (pathname.startsWith("/profile")) return "Profile";
+  if (pathname.startsWith("/recruiter/applications")) return "Applicants";
   if (pathname.startsWith("/recruiter")) return "Recruiter workspace";
   if (pathname.startsWith("/ipc")) return "Approval queues";
+  if (pathname.startsWith("/saved")) return "Saved opportunities";
+  if (pathname.startsWith("/settings")) return "Settings";
+  if (pathname.startsWith("/verify-email")) return "Email verification";
   return "Overview";
 }
 
@@ -74,7 +79,11 @@ export default function Layout() {
   }
 
   const initials = user ? user.username.slice(0, 2).toUpperCase() : "GC";
-  const links = isLoading ? [] : user ? navigationByRole[user.role] ?? homeLinks : homeLinks;
+  const links = [
+    ...(user ? navigationByRole[user.role] ?? homeLinks : homeLinks),
+    { to: "/saved", label: "Saved opportunities", icon: "☆" },
+    { to: "/settings", label: "Settings", icon: "⚙" },
+  ];
 
   return (
     <div className={isAuthPage ? "app-shell auth-shell" : "app-shell"}>

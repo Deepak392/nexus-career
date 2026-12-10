@@ -166,6 +166,7 @@ class AlumniReferralWorkflowTests(APITestCase):
             email="ravi.student@example.com",
             password="TestPassword123!",
             role=User.Role.STUDENT,
+            is_verified=True,
         )
         self.alumni_user = User.objects.create_user(
             username="referralalumni",

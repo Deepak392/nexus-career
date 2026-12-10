@@ -1,17 +1,20 @@
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
-from django.http import FileResponse
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.utils import timezone
 
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from api.core.audit import log_verification_audit
+from api.core.files import PRIVATE_PDF_RENDERERS, private_pdf_download
+from api.core.permissions import IsIPCAdmin
 from apps.accounts.models import User
 from apps.notifications.models import Notification
 
@@ -21,6 +24,8 @@ from .serializers import (
     AlumniProfileSerializer,
     AlumniSearchSerializer,
     AlumniVerificationActionSerializer,
+    AlumniVerificationResponseSerializer,
+    AlumniVerificationSerializer,
     GraduationProofUploadSerializer,
     ReferralRequestActionSerializer,
     ReferralRequestCreateSerializer,
@@ -167,6 +172,8 @@ class ReferralRequestListCreateView(APIView):
     def post(self, request, *args, **kwargs):
         if request.user.role != User.Role.STUDENT:
             raise PermissionDenied("Only students can submit referral requests.")
+        if not request.user.is_verified:
+            raise PermissionDenied("Verify your university email before requesting a referral.")
 
         serializer = ReferralRequestCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -359,6 +366,7 @@ class ReferralRequestActionView(APIView):
 
 class ReferralResumeDownloadView(APIView):
     permission_classes = [permissions.IsAuthenticated]
+    renderer_classes = PRIVATE_PDF_RENDERERS
 
     @extend_schema(
         operation_id="alumni_referral_resume_download",
@@ -368,12 +376,7 @@ class ReferralResumeDownloadView(APIView):
         referral = get_object_or_404(referral_queryset_for_user(request.user), pk=pk)
         if not referral.resume or not referral.resume.name:
             raise ValidationError({"resume": "No resume is attached to this referral."})
-        return FileResponse(
-            referral.resume.open("rb"),
-            as_attachment=True,
-            filename="student-referral-resume.pdf",
-            content_type="application/pdf",
-        )
+        return private_pdf_download(referral.resume, "student-referral-resume.pdf")
 
 
 class AlumniEngagementMetricsView(APIView):
@@ -410,11 +413,12 @@ class AlumniGraduationProofUploadView(APIView):
         request=GraduationProofUploadSerializer,
         responses=AlumniProfileSerializer,
     )
+    @transaction.atomic
     def post(self, request, *args, **kwargs):
         if request.user.role != User.Role.ALUMNI:
             raise PermissionDenied("Only alumni can submit graduation proof.")
 
-        profile = get_object_or_404(AlumniProfile, user=request.user)
+        profile = get_object_or_404(AlumniProfile.objects.select_for_update(), user=request.user)
         serializer = GraduationProofUploadSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -460,6 +464,7 @@ class PendingAlumniVerificationView(generics.ListAPIView):
 
 class AlumniGraduationProofDownloadView(APIView):
     permission_classes = [permissions.IsAuthenticated]
+    renderer_classes = PRIVATE_PDF_RENDERERS
 
     @extend_schema(
         operation_id="ipc_alumni_graduation_proof_download",
@@ -471,16 +476,47 @@ class AlumniGraduationProofDownloadView(APIView):
         profile = get_object_or_404(AlumniProfile, pk=pk)
         if not profile.graduation_proof or not profile.graduation_proof.name:
             raise ValidationError({"graduation_proof": "No graduation proof is attached."})
-        return FileResponse(
-            profile.graduation_proof.open("rb"),
-            as_attachment=True,
-            filename="alumni-graduation-proof.pdf",
-            content_type="application/pdf",
-        )
+        return private_pdf_download(profile.graduation_proof, "alumni-graduation-proof.pdf")
+
+
+@transaction.atomic
+def review_alumni(pk, actor, decision, reason):
+    profile = get_object_or_404(AlumniProfile.objects.select_for_update(), pk=pk)
+    pending = AlumniProfile.VerificationStatus.PENDING
+    verified = AlumniProfile.VerificationStatus.VERIFIED
+    if profile.verification_status != pending:
+        raise ValidationError({"detail": "Disallowed status transition. Only pending profiles can be reviewed."})
+    if not profile.graduation_proof or not profile.graduation_proof.storage.exists(profile.graduation_proof.name):
+        raise ValidationError({"graduation_proof": "An uploaded graduation proof is required."})
+
+    now = timezone.now()
+    profile.verification_status = decision
+    profile.verification_rejection_reason = "" if decision == verified else reason
+    profile.verified_by = actor if decision == verified else None
+    profile.verified_at = now if decision == verified else None
+    profile.reviewed_by = actor
+    profile.reviewed_at = now
+    profile.save(update_fields=[
+        "verification_status", "verification_rejection_reason", "verified_by",
+        "verified_at", "reviewed_by", "reviewed_at", "updated_at",
+    ])
+    log_verification_audit(
+        actor=actor,
+        action=f"ALUMNI_VERIFICATION_{decision}",
+        target_type="AlumniProfile",
+        target_id=profile.pk,
+        details={
+            "alumnus_user_id": profile.user_id,
+            "previous_status": pending,
+            "new_status": decision,
+            "rejection_reason": profile.verification_rejection_reason,
+        },
+    )
+    return profile
 
 
 class AlumniVerificationActionView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsIPCAdmin]
 
     @extend_schema(
         operation_id="ipc_alumni_verification_action",
@@ -488,159 +524,42 @@ class AlumniVerificationActionView(APIView):
         responses=AlumniProfileSerializer,
     )
     def post(self, request, pk, action, *args, **kwargs):
-        if request.user.role != User.Role.IPC_ADMIN:
-            raise PermissionDenied("Only IPC administrators can review alumni profiles.")
-        serializer = AlumniVerificationActionSerializer(data=request.data)
+        decisions = {
+            "verify": AlumniProfile.VerificationStatus.VERIFIED,
+            "reject": AlumniProfile.VerificationStatus.REJECTED,
+        }
+        if action not in decisions:
+            raise ValidationError({"action": "Use verify or reject."})
+        serializer = AlumniVerificationActionSerializer(data=request.data, context={"reject": action == "reject"})
         serializer.is_valid(raise_exception=True)
-        reason = serializer.validated_data.get("reason", "")
-
-        with transaction.atomic():
-            profile = get_object_or_404(
-                AlumniProfile.objects.select_for_update(),
-                pk=pk,
-            )
-            if not profile.graduation_proof or not profile.graduation_proof.name:
-                raise ValidationError({"graduation_proof": "Graduation proof is required."})
-
-            now = timezone.now()
-            if action == "verify":
-                profile.verification_status = AlumniProfile.VerificationStatus.VERIFIED
-                profile.verification_rejection_reason = ""
-                profile.verified_by = request.user
-                profile.verified_at = now
-            elif action == "reject":
-                if len(reason) < 10:
-                    raise ValidationError({
-                        "reason": "Provide at least 10 characters explaining the rejection."
-                    })
-                profile.verification_status = AlumniProfile.VerificationStatus.REJECTED
-                profile.verification_rejection_reason = reason
-                profile.verified_by = None
-                profile.verified_at = None
-            else:
-                raise ValidationError({"action": "Use verify or reject."})
-
-            profile.reviewed_by = request.user
-            profile.reviewed_at = now
-            profile.save(
-                update_fields=[
-                    "verification_status",
-                    "verification_rejection_reason",
-                    "verified_by",
-                    "verified_at",
-                    "reviewed_by",
-                    "reviewed_at",
-                    "updated_at",
-                ]
-            )
-
-        return Response(AlumniProfileSerializer(profile).data, status=status.HTTP_200_OK)
-
-from drf_spectacular.utils import OpenApiResponse
-from api.core.audit import log_verification_audit
-from api.core.permissions import IsIPCAdmin
-from .serializers import AlumniVerificationSerializer, AlumniVerificationResponseSerializer
+        profile = review_alumni(pk, request.user, decisions[action], serializer.validated_data.get("reason", ""))
+        return Response(AlumniProfileSerializer(profile).data)
 
 
 class AlumniVerificationView(APIView):
-    """IPC administrator endpoint to review graduation proof and verify/reject an alumnus."""
-
     permission_classes = [IsIPCAdmin]
 
     @extend_schema(
-        summary="Verify or reject an alumnus profile",
-        description=(
-            "Allows authorized IPC administrators to review graduation proof and make a verification "
-            "decision for an alumnus profile. Updates verification status, dispatches an audit event, "
-            "and prevents unauthorized access."
-        ),
         request=AlumniVerificationSerializer,
-        responses={
-            200: OpenApiResponse(
-                response=AlumniVerificationResponseSerializer,
-                description="Alumnus verification decision successfully recorded.",
-            ),
-            400: OpenApiResponse(description="Invalid decision or disallowed status transition."),
-            401: OpenApiResponse(description="Unauthenticated request."),
-            403: OpenApiResponse(description="Forbidden: requester lacks IPC administrator role."),
-            404: OpenApiResponse(description="Alumnus profile not found."),
-        },
+        responses={200: AlumniVerificationResponseSerializer, 400: OpenApiResponse(description="Invalid review.")},
     )
     def post(self, request, id):
-        alumni = AlumniProfile.objects.select_related("user").filter(id=id).first()
-        if not alumni:
-            return Response(
-                {"detail": f"Alumnus profile with id {id} not found."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-
-        if alumni.verification_status != AlumniProfile.VerificationStatus.PENDING:
-            return Response(
-                {
-                    "detail": (
-                        f"Disallowed status transition: alumnus profile for '{alumni.user.username}' "
-                        f"is already {alumni.verification_status}."
-                    )
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
         serializer = AlumniVerificationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-
-        new_status = serializer.validated_data["status"]
-        rejection_reason = serializer.validated_data.get("rejection_reason", "")
-
-        with transaction.atomic():
-            now = timezone.now()
-            alumni.verification_status = new_status
-            alumni.verified_by = request.user
-            alumni.verified_at = now
-            alumni.verification_rejection_reason = rejection_reason
-            alumni.updated_at = now
-            alumni.save(
-                update_fields=[
-                    "verification_status",
-                    "verified_by",
-                    "verified_at",
-                    "verification_rejection_reason",
-                    "updated_at",
-                ]
-            )
-
-            log_verification_audit(
-                actor=request.user,
-                action=f"ALUMNI_VERIFICATION_{new_status}",
-                target_type="AlumniProfile",
-                target_id=alumni.id,
-                details={
-                    "alumnus_user_id": alumni.user_id,
-                    "alumnus_username": alumni.user.username,
-                    "previous_status": AlumniProfile.VerificationStatus.PENDING,
-                    "new_status": new_status,
-                    "has_graduation_proof": bool(alumni.graduation_proof),
-                    "rejection_reason": rejection_reason,
-                },
-            )
-
-        response_data = {
-            "id": alumni.id,
-            "user_id": alumni.user_id,
-            "username": alumni.user.username,
-            "verification_status": alumni.verification_status,
-            "department": alumni.department,
-            "degree_programme": alumni.degree_programme,
-            "graduation_year": alumni.graduation_year,
-            "graduation_proof": (
-                alumni.graduation_proof.url if alumni.graduation_proof else None
-            ),
-            "rejection_reason": rejection_reason,
-            "verified_by": alumni.verified_by_id,
-            "verified_at": alumni.verified_at,
-            "updated_at": alumni.updated_at,
-        }
-
-        return Response(
-            AlumniVerificationResponseSerializer(response_data).data,
-            status=status.HTTP_200_OK,
+        profile = review_alumni(
+            id, request.user, serializer.validated_data["status"], serializer.validated_data["rejection_reason"],
         )
+        return Response(AlumniVerificationResponseSerializer({
+            "id": profile.pk,
+            "user_id": profile.user_id,
+            "username": profile.user.username,
+            "verification_status": profile.verification_status,
+            "department": profile.department,
+            "degree_programme": profile.degree_programme,
+            "graduation_year": profile.graduation_year,
+            "graduation_proof": reverse("ipc-alumni-graduation-proof", kwargs={"pk": profile.pk}),
+            "rejection_reason": profile.verification_rejection_reason,
+            "verified_by": profile.verified_by_id,
+            "verified_at": profile.verified_at,
+            "updated_at": profile.updated_at,
+        }).data)

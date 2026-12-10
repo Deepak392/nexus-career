@@ -10,7 +10,8 @@ echo "=================================================================="
 # 2. Containerized Full-Stack Hosting (Docker Compose)
 
 if [ -n "${HOSTED_PGHOST:-}" ]; then
-  echo "[Cloud Mode] Running migrations and demo seed against hosted PostgreSQL (${HOSTED_PGHOST})..."
+  : "${BACKEND_URL:?Set BACKEND_URL to the hosted API origin}" "${FRONTEND_URL:?Set FRONTEND_URL to the hosted frontend origin}"
+  echo "[Cloud Mode] Running migrations against hosted PostgreSQL (${HOSTED_PGHOST})..."
   docker compose run --rm --no-deps \
     -e PGHOST="$HOSTED_PGHOST" \
     -e PGPORT="${HOSTED_PGPORT:-5432}" \
@@ -18,7 +19,7 @@ if [ -n "${HOSTED_PGHOST:-}" ]; then
     -e PGPASSWORD="${HOSTED_PGPASSWORD:?Set HOSTED_PGPASSWORD}" \
     -e PGDATABASE="${HOSTED_PGDATABASE:-nexus_career}" \
     -e PGSSLMODE="${HOSTED_PGSSLMODE:-require}" \
-    backend sh -c "python manage.py migrate --noinput && python manage.py seed_demo && python manage.py check"
+    backend sh -c "python manage.py migrate --noinput && python manage.py check"
 else
   if [ ! -f .env ]; then
     cp .env.example .env
@@ -30,9 +31,6 @@ else
 
   echo "[Migrate] Applying database migrations..."
   docker compose exec -T backend python manage.py migrate --noinput
-
-  echo "[Seed] Ensuring user-research dataset is populated..."
-  docker compose exec -T backend python manage.py seed_demo
 
   echo "[Check] Running Django production & system checks..."
   docker compose exec -T backend python manage.py check

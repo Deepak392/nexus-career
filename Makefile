@@ -28,7 +28,7 @@ shell:
 	docker compose exec backend python manage.py shell
 
 test:
-	docker compose exec backend python manage.py test
+	docker compose exec backend python -m pytest
 
 clean:
 	@echo "WARNING: this deletes the local database volume."

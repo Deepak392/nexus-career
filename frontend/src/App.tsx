@@ -2,7 +2,6 @@ import { RouterProvider, createBrowserRouter } from "react-router-dom";
 
 import Layout from "./Layout";
 import Home from "./Home";
-import SimplePage from "./SimplePage";
 import { opportunityRoutes } from "./features/opportunities/routes";
 import LoginPage from "./pages/LoginPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
@@ -19,6 +18,10 @@ import AlumniReferralsPage from "./pages/AlumniReferralsPage";
 import AlumniNetworkPage from "./pages/AlumniNetworkPage";
 import StudentReferralRequestsPage from "./pages/StudentReferralRequestsPage";
 import RequireRole from "./components/RequireRole";
+import RecruiterApplicationsPage from "./pages/RecruiterApplicationsPage";
+import SavedOpportunitiesPage from "./pages/SavedOpportunitiesPage";
+import SettingsPage from "./pages/SettingsPage";
+import VerifyEmailPage from "./pages/VerifyEmailPage";
 
 const router = createBrowserRouter([
   {
@@ -29,6 +32,7 @@ const router = createBrowserRouter([
       { path: "/login/:role", element: <LoginPage /> },
       { path: "/forgot-password", element: <ForgotPasswordPage /> },
       { path: "/reset-password", element: <ResetPasswordPage /> },
+      { path: "/verify-email", element: <VerifyEmailPage /> },
       { path: "/register", element: <RegisterPage /> },
       { path: "/register/:role", element: <RegisterPage /> },
       ...opportunityRoutes,
@@ -37,10 +41,14 @@ const router = createBrowserRouter([
         element: <RequireRole allowedRoles={["RECRUITER"]}><RecruiterDashboardPage /></RequireRole>,
       },
       {
+        path: "/recruiter/applications",
+        element: <RequireRole allowedRoles={["RECRUITER"]}><RecruiterApplicationsPage /></RequireRole>,
+      },
+      {
         path: "/ipc",
         element: <RequireRole allowedRoles={["IPC_ADMIN"]}><IpcDashboardPage /></RequireRole>,
       },
-      { path: "/saved", element: <SimplePage title="My Saved Jobs" text="Jobs you save will appear here." /> },
+      { path: "/saved", element: <SavedOpportunitiesPage /> },
       { path: "/applications", element: <ApplicationsPage /> },
       { path: "/notifications", element: <NotificationsPage /> },
       {
@@ -64,7 +72,7 @@ const router = createBrowserRouter([
         element: <RequireRole allowedRoles={["STUDENT"]}><StudentReferralRequestsPage /></RequireRole>,
       },
       { path: "/profile", element: <StudentProfilePage /> },
-      { path: "/settings", element: <SimplePage title="Settings" text="Account settings will appear here." /> },
+      { path: "/settings", element: <SettingsPage /> },
     ],
   },
 ]);

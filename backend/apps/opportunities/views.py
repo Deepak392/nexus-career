@@ -97,6 +97,7 @@ class OpportunityEligibilityView(APIView):
                     "application_method": serializers.ChoiceField(choices=["PLATFORM", "EXTERNAL"]),
                     "external_application_url": serializers.CharField(allow_blank=True),
                     "ready_to_apply": serializers.BooleanField(),
+                    "email_verified": serializers.BooleanField(),
                     "resume_message": serializers.CharField(allow_blank=True),
                     "already_applied": serializers.BooleanField(),
                 },
@@ -134,9 +135,11 @@ class OpportunityEligibilityView(APIView):
                 ),
                 "ready_to_apply": (
                     result["eligible"] is True
+                    and request.user.is_verified
                     and (external or has_resume)
                     and not already_applied
                 ),
+                "email_verified": request.user.is_verified,
                 "resume_message": (
                     ""
                     if external or has_resume

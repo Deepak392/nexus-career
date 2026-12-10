@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.db.models import Count, Q
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status, viewsets
@@ -144,8 +145,17 @@ class RecruiterOpportunityViewSet(viewsets.ModelViewSet):
         return (
             Opportunity.objects.filter(company=profile.company)
             .select_related("company", "created_by", "approved_by")
-            .order_by("-created_at")
+            .order_by("-created_at", "-pk")
         )
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        response.data["status_counts"] = self.get_queryset().aggregate(
+            draft=Count("pk", filter=Q(status=Opportunity.Status.DRAFT)),
+            pending=Count("pk", filter=Q(status=Opportunity.Status.PENDING_APPROVAL)),
+            published=Count("pk", filter=Q(status=Opportunity.Status.PUBLISHED)),
+        )
+        return response
 
     def perform_create(self, serializer):
         profile = self.get_recruiter_profile()

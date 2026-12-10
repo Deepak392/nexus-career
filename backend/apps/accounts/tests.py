@@ -42,7 +42,18 @@ class AuthenticationTests(APITestCase):
         new_user = User.objects.get(username="newstudent")
 
         self.assertEqual(new_user.role, User.Role.STUDENT)
+        self.assertFalse(new_user.is_verified)
         self.assertTrue(new_user.check_password("AnotherSecurePassword123!X"))
+        self.assertEqual(mail.outbox[-1].to, [new_user.email])
+        link = next(line for line in mail.outbox[-1].body.splitlines() if "/verify-email?" in line)
+        query = parse_qs(urlparse(link).query)
+        payload = {key: values[0] for key, values in query.items()}
+        confirmed = self.client.post("/api/v1/auth/verify-email/", payload, format="json")
+        self.assertEqual(confirmed.status_code, status.HTTP_204_NO_CONTENT)
+        new_user.refresh_from_db()
+        self.assertTrue(new_user.is_verified)
+        reused = self.client.post("/api/v1/auth/verify-email/", payload, format="json")
+        self.assertEqual(reused.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_recruiter_registration_assigns_recruiter_role(self):
         response = self.client.post(

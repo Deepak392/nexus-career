@@ -2,7 +2,7 @@ import pytest
 from django.urls import reverse
 from rest_framework import status
 
-from api.core.audit import get_audit_logs
+from apps.recruiters.models import WorkflowAuditEvent
 from apps.accounts.models import User
 from apps.alumni.models import AlumniProfile
 from apps.recruiters.models import Company
@@ -33,7 +33,7 @@ class TestAuthenticationAndRolePermissions:
         pending_alumni_profile.refresh_from_db()
         assert pending_recruiter.company.verification_status == Company.VerificationStatus.PENDING
         assert pending_alumni_profile.verification_status == AlumniProfile.VerificationStatus.PENDING
-        assert len(get_audit_logs()) == 0
+        assert WorkflowAuditEvent.objects.count() == 0
 
     def test_invalid_jwt_token_is_rejected_with_401(
         self, api_client, pending_recruiter
@@ -44,7 +44,7 @@ class TestAuthenticationAndRolePermissions:
 
         response = api_client.post(url, {"status": "VERIFIED"}, format="json")
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
-        assert len(get_audit_logs()) == 0
+        assert WorkflowAuditEvent.objects.count() == 0
 
     def test_student_role_is_denied_with_403(
         self, api_client, student_user, jwt_auth_headers, pending_recruiter, pending_alumni_profile
@@ -67,7 +67,7 @@ class TestAuthenticationAndRolePermissions:
         pending_alumni_profile.refresh_from_db()
         assert pending_recruiter.company.verification_status == Company.VerificationStatus.PENDING
         assert pending_alumni_profile.verification_status == AlumniProfile.VerificationStatus.PENDING
-        assert len(get_audit_logs()) == 0
+        assert WorkflowAuditEvent.objects.count() == 0
 
     def test_recruiter_role_cannot_verify_any_company_including_own(
         self, api_client, recruiter_user, jwt_auth_headers, pending_recruiter
@@ -82,7 +82,7 @@ class TestAuthenticationAndRolePermissions:
         assert response.status_code == status.HTTP_403_FORBIDDEN
         pending_recruiter.company.refresh_from_db()
         assert pending_recruiter.company.verification_status == Company.VerificationStatus.PENDING
-        assert len(get_audit_logs()) == 0
+        assert WorkflowAuditEvent.objects.count() == 0
 
     def test_alumni_role_is_denied_with_403(
         self, api_client, alumni_user, jwt_auth_headers, pending_recruiter, pending_alumni_profile
@@ -99,7 +99,7 @@ class TestAuthenticationAndRolePermissions:
 
         assert rec_response.status_code == status.HTTP_403_FORBIDDEN
         assert alm_response.status_code == status.HTTP_403_FORBIDDEN
-        assert len(get_audit_logs()) == 0
+        assert WorkflowAuditEvent.objects.count() == 0
 
     def test_system_admin_is_denied_ipc_verification_under_role_isolation_policy(
         self, api_client, system_admin_user, jwt_auth_headers, pending_recruiter, pending_alumni_profile
@@ -116,7 +116,7 @@ class TestAuthenticationAndRolePermissions:
 
         assert rec_response.status_code == status.HTTP_403_FORBIDDEN
         assert alm_response.status_code == status.HTTP_403_FORBIDDEN
-        assert len(get_audit_logs()) == 0
+        assert WorkflowAuditEvent.objects.count() == 0
 
     def test_inactive_or_suspended_account_is_blocked(
         self, api_client, ipc_admin_user, jwt_auth_headers, pending_recruiter
@@ -135,7 +135,7 @@ class TestAuthenticationAndRolePermissions:
         assert response.status_code in (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN)
         pending_recruiter.company.refresh_from_db()
         assert pending_recruiter.company.verification_status == Company.VerificationStatus.PENDING
-        assert len(get_audit_logs()) == 0
+        assert WorkflowAuditEvent.objects.count() == 0
 
     def test_authorized_ipc_admin_is_granted_access(
         self, api_client, ipc_admin_user, jwt_auth_headers, pending_recruiter

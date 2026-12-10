@@ -8,7 +8,11 @@ Students manage academic information at /profile. A profile stores department, d
 
 Resume uploads accept PDF files up to 5 MB. The backend validates the extension, declared MIME type and PDF signature. Uploads receive generated storage names and are saved beneath the private media root. The application does not expose a public media URL. The profile API returns only a has_resume indicator; the raw resume file is never returned in the profile response.
 
-Replacing or removing a profile resume does not change the private resume copy already attached to an application.
+Replacing or removing a profile resume preserves the private resume copy already attached to an application.
+
+Students can build a profile as soon as they sign up. They must follow the link sent to their university mailbox before they can apply or request a referral. They can resend the link from Settings. Existing unverified accounts follow the same process.
+
+Authorized staff open **Student profiles** in Django admin, select unreviewed profiles, and choose **Verify academic details against university records**. The confirmation page displays the values to compare with the university record. The action approves the reviewed values only if they still match when the reviewer confirms. Existing profiles and changes to student ID, department, degree programme, graduation year, or CGPA require review. Listings with academic criteria use these reviewed values, while skills and experience remain self-reported.
 
 ## Eligibility API
 
@@ -71,4 +75,4 @@ The student completes the submission on the recruiter's website. Nexus Career do
 
 ## Scope note
 
-Student submission, eligibility, duplicate prevention, the initial status/history, in-app submission notification and student tracking are implemented in this increment. Recruiter/IPC review actions and subsequent recruitment status transitions remain a separate workflow increment. The application model includes the status vocabulary and status history needed for that work.
+Recruiters from a verified company can open **Applicants** to review applications for that company's listings and download the PDF submitted with each application. They can move a submission into review, shortlist it, select a candidate from the shortlist, or reject it from an active stage. Each update records the recruiter, time, status and optional note in the student's application history and sends an in-app notification.

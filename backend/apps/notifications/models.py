@@ -5,6 +5,7 @@ from django.db import models
 class Notification(models.Model):
     class NotificationType(models.TextChoices):
         APPLICATION_SUBMITTED = "APPLICATION_SUBMITTED", "Application submitted"
+        APPLICATION_STATUS_UPDATED = "APPLICATION_STATUS_UPDATED", "Application status updated"
         REFERRAL_REQUEST = "REFERRAL_REQUEST", "New referral request"
         REFERRAL_STATUS = "REFERRAL_STATUS", "Referral request update"
         REFERRAL_MORE_INFO = "REFERRAL_MORE_INFO", "More information requested"

@@ -76,6 +76,14 @@ button, select { cursor: pointer; }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 :focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 
+.list-page-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+
 .container { max-width: 1100px; margin: 0 auto; padding: 16px; }
 .muted { color: var(--text-muted); margin: 4px 0; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

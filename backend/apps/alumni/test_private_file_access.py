@@ -104,14 +104,14 @@ class PrivateFileAccessTests(APITestCase):
 
     def test_student_who_sent_the_request_can_download_the_resume(self):
         self.client.force_authenticate(user=self.student)
-        response = self.client.get(self.resume_url)
+        response = self.client.get(self.resume_url, headers={"accept": "application/pdf"})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertTrue(response["Content-Disposition"].startswith("attachment"))
         self.assertTrue(self.read_file(response).startswith(b"%PDF-"))
 
     def test_assigned_alumni_can_download_the_resume(self):
         self.client.force_authenticate(user=self.alumni)
-        response = self.client.get(self.resume_url)
+        response = self.client.get(self.resume_url, headers={"accept": "application/pdf"})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertTrue(response["Content-Disposition"].startswith("attachment"))
         self.assertTrue(self.read_file(response).startswith(b"%PDF-"))
@@ -133,7 +133,7 @@ class PrivateFileAccessTests(APITestCase):
 
     def test_ipc_admin_can_download_the_graduation_proof(self):
         self.client.force_authenticate(user=self.ipc_admin)
-        response = self.client.get(self.proof_url)
+        response = self.client.get(self.proof_url, headers={"accept": "application/pdf"})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertTrue(response["Content-Disposition"].startswith("attachment"))
         self.assertTrue(self.read_file(response).startswith(b"%PDF-"))

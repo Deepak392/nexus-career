@@ -10,6 +10,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.applications.models import Application, ApplicationStatusHistory
+from apps.notifications.models import Notification
 from apps.opportunities.models import Opportunity
 from apps.recruiters.models import Company, RecruiterProfile
 from apps.students.models import StudentProfile
@@ -30,12 +31,14 @@ class EligibilityAndApplicationAPITests(APITestCase):
             email="eligible@example.com",
             password="StrongPass123!",
             role=User.Role.STUDENT,
+            is_verified=True,
         )
         self.other_student = User.objects.create_user(
             username="other-student",
             email="other@example.com",
             password="StrongPass123!",
             role=User.Role.STUDENT,
+            is_verified=True,
         )
         self.recruiter = User.objects.create_user(
             username="application-recruiter",
@@ -87,6 +90,7 @@ class EligibilityAndApplicationAPITests(APITestCase):
             "degree_programme": "B.Tech",
             "graduation_year": 2027,
             "cgpa": "8.40",
+            "academic_verified_at": timezone.now(),
             "skills": ["Python", "Django", "SQL"],
         }
         data.update(overrides)
@@ -115,6 +119,60 @@ class EligibilityAndApplicationAPITests(APITestCase):
             {"cgpa", "graduation_year", "degree_programme", "department", "skills"},
         )
 
+    def test_changing_academic_details_requires_a_new_review(self):
+        profile = self.create_profile()
+        profile_url = reverse("student-profile")
+        updated = self.client.patch(profile_url, {"experience": "Summer internship"}, format="json")
+        self.assertEqual(updated.status_code, status.HTTP_200_OK)
+        self.assertIsNotNone(updated.data["academic_verified_at"])
+        updated = self.client.patch(profile_url, {"cgpa": "9.00"}, format="json")
+        self.assertEqual(updated.status_code, status.HTTP_200_OK)
+        profile.refresh_from_db()
+        self.assertIsNone(profile.academic_verified_at)
+        result = self.client.get(reverse("opportunity-eligibility", args=[self.opportunity.pk]))
+        self.assertIn("academic verification", result.data["missing_fields"])
+        self.assertFalse(result.data["ready_to_apply"])
+
+    def test_student_with_unverified_email_cannot_apply(self):
+        self.create_profile()
+        self.student.is_verified = False
+        self.student.save(update_fields=["is_verified"])
+        response = self.client.post(reverse("application-list"), {"opportunity_id": self.opportunity.pk})
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Application.objects.exists())
+
+    def test_recruiter_reviews_their_company_application_and_notifies_student(self):
+        self.create_profile()
+        submission = self.client.post(reverse("application-list"), {"opportunity_id": self.opportunity.pk})
+        self.assertEqual(submission.status_code, status.HTTP_201_CREATED)
+        application_id = submission.data["id"]
+        review_url = reverse("recruiter-application-review", args=[application_id])
+        resume_url = reverse("recruiter-application-resume", args=[application_id])
+
+        outsider = User.objects.create_user(username="outsider", email="outsider@example.com", role=User.Role.RECRUITER)
+        self.client.force_authenticate(user=outsider)
+        denied = self.client.get(resume_url, headers={"accept": "application/pdf"})
+        self.assertEqual(denied.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(denied.headers["Content-Type"], "application/json")
+        self.assertEqual(self.client.post(review_url, {"status": "UNDER_REVIEW"}).status_code, status.HTTP_404_NOT_FOUND)
+
+        self.client.force_authenticate(user=self.recruiter)
+        response = self.client.get(reverse("recruiter-application-list"))
+        self.assertEqual(response.data["results"][0]["id"], application_id)
+        download = self.client.get(resume_url, headers={"accept": "application/pdf"})
+        self.assertEqual(download.status_code, status.HTTP_200_OK)
+        self.assertEqual(download.headers["Cache-Control"], "private, no-store")
+        self.assertIn(b"student resume fixture", b"".join(download.streaming_content))
+        invalid = self.client.post(review_url, {"status": "SELECTED"})
+        self.assertEqual(invalid.status_code, status.HTTP_400_BAD_REQUEST)
+        reviewed = self.client.post(review_url, {"status": "UNDER_REVIEW", "note": "We are reviewing your resume."})
+        self.assertEqual(reviewed.status_code, status.HTTP_200_OK)
+        self.assertEqual(reviewed.data["status_history"][-1]["status"], "UNDER_REVIEW")
+        self.assertTrue(Notification.objects.filter(
+            recipient=self.student, application_id=application_id,
+            notification_type=Notification.NotificationType.APPLICATION_STATUS_UPDATED,
+        ).exists())
+
     def test_eligibility_explains_each_unmet_criterion(self):
         self.create_profile(cgpa="6.20", graduation_year=2026, skills=["Java"])
         response = self.client.get(
@@ -133,6 +191,7 @@ class EligibilityAndApplicationAPITests(APITestCase):
             degree_programme="B.Tech",
             graduation_year=2027,
             cgpa=None,
+            academic_verified_at=timezone.now(),
             skills=[],
         )
         response = self.client.get(
@@ -201,6 +260,7 @@ class EligibilityAndApplicationAPITests(APITestCase):
             degree_programme="B.Tech",
             graduation_year=2027,
             cgpa="8.40",
+            academic_verified_at=timezone.now(),
             skills=["Python", "Django"],
         )
         response = self.client.post(

@@ -7,7 +7,7 @@ The SRS (section 12.2) requires three separate environments. This page describes
 | Environment | Purpose | Data | Status |
 |---|---|---|---|
 | Development | Local development and integration | Synthetic test data only | In use (Docker Compose) |
-| Staging | Integration, QA and UAT | Synthetic or anonymized data | Not set up yet. Vercel preview deployments are a possible option. |
+| Staging | Integration, QA and UAT | Synthetic test data only | Uses separate Vercel projects once provisioned. |
 | Production | Actual deployment | Approved real user data | Planned on Vercel (see Hosting). Not created yet. |
 
 **Rule:** real student resumes and personal information must not be copied into development or staging without an approved and secure process.
@@ -18,6 +18,8 @@ The SRS (section 12.2) requires three separate environments. This page describes
 2. Run `make up` (or `docker compose up --build`).
 3. In a second terminal run `make migrate`.
 4. Open http://localhost:5173 (frontend) and http://localhost:8000 (backend).
+
+Run `make seed` explicitly when you need synthetic accounts in the local debug database. The hosted deployment script applies migrations without creating demo users. If an earlier deployment seeded demo accounts into a hosted database, review and disable those accounts and revoke their sessions before admitting real users.
 
 Run every `make` command from the project folder.
 
@@ -61,7 +63,12 @@ Set these in the Vercel dashboard. Never commit them.
 | `DJANGO_SECRET_KEY` | Backend | Long random value (required when debug is off) |
 | `DJANGO_ALLOWED_HOSTS` | Backend | The backend's domain |
 | `CORS_ALLOWED_ORIGINS` | Backend | `https://<frontend domain>` |
+| `FRONTEND_BASE_URL` | Backend | `https://<frontend domain>` for email verification and password reset links |
 | `STUDENT_EMAIL_DOMAIN` | Backend | `scds.saiuniversity.edu.in` |
+| `PRIVATE_MEDIA_BUCKET` | Backend | Private S3-compatible bucket with public access blocked |
+| `PRIVATE_MEDIA_REGION` | Backend | Bucket region, when required by the provider |
+| `PRIVATE_MEDIA_ENDPOINT_URL` | Backend | HTTPS endpoint for S3-compatible providers, when needed |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Backend | Scoped storage credentials when the runtime has no workload identity |
 | `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGHOST`, `PGPORT` | Backend | From the hosted database |
 | `PGSSLMODE` | Backend | `require` |
 | `DJANGO_SECURE_HSTS_SECONDS` | Backend | Optional. Defaults to `31536000` when debug is off |
@@ -70,6 +77,14 @@ Set these in the Vercel dashboard. Never commit them.
 | `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | Backend | SMTP login from the provider |
 | `EMAIL_USE_TLS` | Backend | `true` |
 | `DEFAULT_FROM_EMAIL` | Backend | The sender address shown on password reset emails |
+
+### Staging deployment
+
+1. Create separate Vercel frontend and API projects linked to this repository. Suggested names are `nexus-career-staging` and `nexus-career-api-staging`. Use the `frontend` and `backend` root directories. Deploy the reviewed release branch as a Preview and assign stable staging origins for the frontend and API. [Vercel Preview environments](https://vercel.com/docs/deployments/environments)
+2. Give the staging API a fresh PostgreSQL database, a private bucket, its own Django secret, and an SMTP sender configured to deliver only to approved test addresses. Use the staging API origin in `VITE_API_BASE_URL` and the staging frontend origin in `CORS_ALLOWED_ORIGINS` and `FRONTEND_BASE_URL`.
+3. Apply migrations using the staging database connection. Create synthetic accounts through the app or an authorized staging administrator. The local `seed_demo` command is reserved for local debug databases.
+4. Set `BACKEND_URL` and `FRONTEND_URL` to the staging HTTPS origins and run `bash scripts/verify-hosted-availability.sh --staging`. This checks the public routes, a database-backed API route, and the cross-origin request required for authenticated browser actions.
+5. In a browser, confirm a synthetic student's signup email and password reset email. Upload a synthetic PDF, submit an application, and download the PDF as an authorized recruiter. Verify that a recruiter from another company cannot open it. Start with a PDF under 4 MB and check the supported limit in that deployment before publishing an upload limit. Vercel documents function body limits and a separate beta for larger inbound requests. [Vercel Functions limits](https://vercel.com/docs/functions/limitations) · [Larger request bodies beta](https://vercel.com/changelog/vercel-functions-now-support-request-bodies-up-to-20mib)
 
 ### Migrations on the hosted database
 
@@ -83,9 +98,13 @@ docker compose run --rm --no-deps -e PGHOST=<host> -e PGPORT=5432 -e PGUSER=<use
 
 ### Known limits of serverless hosting
 
-- The server disk is temporary, so uploaded resumes must be stored in private object storage, not in a local folder (SRS NFR-SCL-04, NFR-SEC-07).
+- Vercel requires `PRIVATE_MEDIA_BUCKET` at startup. Store documents in a bucket with public access blocked and verify an upload and authenticated download with synthetic records before admitting real users.
 - There are no persistent background processes.
 - Django admin and API documentation pages need static-file handling to look styled.
+
+### Existing private documents
+
+Docker Compose now persists uploads in `/var/lib/nexus/private_media`. Before recreating an older backend container, copy the contents of that directory to an access-controlled backup. If the old setup wrote to `/app/private_media`, preserve the existing volume and verify the restored files as well. Restore the files into the new volume with UID 1000 ownership. For a move to object storage, copy the backed-up files into the private bucket using their existing relative names, including the `private/` prefix. Database records already reference those names. Check an existing download and a new upload before retiring the old storage.
 
 ### Rollback
 
@@ -117,8 +136,8 @@ Never run the wipe command outside your own laptop.
 
 On every pull request into `main`, GitHub Actions runs:
 
-- **Backend job:** validates `docker-compose.yml`, starts PostgreSQL and Django in Docker, checks dependencies, runs `manage.py check`, checks for missing migrations, applies migrations and runs the tests.
-- **Frontend job:** `npm ci`, a dependency audit report, lint and build.
+- **Backend job:** validates `docker-compose.yml`, starts PostgreSQL and Django in Docker, runs system and migration checks, and runs pytest across `tests/`, `api/`, and `apps/`.
+- **Frontend job:** `npm ci`, a dependency audit report, lint, tests and build.
 - **Code Quality:** `ruff` on the backend for real errors.
 - **Security:** a gitleaks secret scan and a report-only `pip-audit` of the backend packages. Also runs weekly.
 
@@ -147,5 +166,4 @@ The Docker image runs Django's development server (`runserver`), so it is for lo
 ## Still to define
 
 - Backup schedule and retention period for the hosted database (the SRS requires a retention policy)
-- Resume storage service
 - Structured logging and monitoring (SRS 12.3, point 7)

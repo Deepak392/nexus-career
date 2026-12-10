@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
+import PageControls from "../components/PageControls";
+import { usePagedRequest } from "../hooks/usePagedRequest";
 import { getApiErrorMessage } from "../services/auth";
 import {
   getNotifications,
@@ -9,12 +11,6 @@ import {
   type InAppNotification,
 } from "../services/student";
 import "./StudentPages.css";
-
-interface NotificationRequest {
-  ownerId: string;
-  notifications: InAppNotification[];
-  error: string;
-}
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat(undefined, {
@@ -25,56 +21,21 @@ function formatDate(value: string) {
 
 export default function NotificationsPage() {
   const { user } = useAuth();
-  const [request, setRequest] = useState<NotificationRequest | null>(null);
   const [updating, setUpdating] = useState<number | null>(null);
-  const ownerId = user ? String(user.id) : null;
-  const isCurrentRequest = ownerId !== null && request?.ownerId === ownerId;
-  const notifications = isCurrentRequest ? request.notifications : [];
-  const error = isCurrentRequest ? request.error : "";
-  const loading = ownerId !== null && !isCurrentRequest;
-
-  const loadNotifications = useCallback(async () => {
-    if (ownerId === null) return;
-    try {
-      const response = await getNotifications();
-      setRequest({
-        ownerId,
-        notifications: response.results,
-        error: "",
-      });
-    } catch (requestError) {
-      setRequest({
-        ownerId,
-        notifications: [],
-        error: getApiErrorMessage(requestError),
-      });
-    }
-  }, [ownerId]);
-
-  useEffect(() => {
-    if (ownerId === null) return;
-    void loadNotifications();
-  }, [ownerId, loadNotifications]);
+  const [actionError, setActionError] = useState("");
+  const ownerId = user?.id;
+  const { data, page, setPage, error, loading, reload } = usePagedRequest(ownerId !== undefined ? getNotifications : null, ownerId);
+  const notifications = data?.results ?? [];
 
   async function handleMarkRead(notification: InAppNotification) {
     if (notification.read_at) return;
     setUpdating(notification.id);
+    setActionError("");
     try {
-      const updated = await markNotificationRead(notification.id);
-      setRequest((current) => {
-        if (!current || current.ownerId !== ownerId) return current;
-        return {
-          ...current,
-          notifications: current.notifications.map((item) =>
-            item.id === updated.id ? updated : item
-          ),
-        };
-      });
+      await markNotificationRead(notification.id);
+      reload();
     } catch (requestError) {
-      setRequest((current) => current && current.ownerId === ownerId
-        ? { ...current, error: getApiErrorMessage(requestError) }
-        : current
-      );
+      setActionError(getApiErrorMessage(requestError));
     } finally {
       setUpdating(null);
     }
@@ -90,7 +51,7 @@ export default function NotificationsPage() {
     );
   }
 
-  const unreadCount = notifications.filter((notification) => !notification.read_at).length;
+  const unreadCount = data?.unread_count;
 
   return (
     <main className="student-page">
@@ -99,17 +60,17 @@ export default function NotificationsPage() {
           <p className="student-eyebrow">NEXUS CAREER</p>
           <h1>Notifications</h1>
           <p className="student-muted">
-            {unreadCount === 0 ? "You're all caught up." : unreadCount + " unread notification(s)"}
+            {unreadCount === undefined ? "" : unreadCount === 0 ? "You're all caught up." : unreadCount + " unread notification(s)"}
           </p>
         </div>
-        <button className="student-secondary-button" type="button" onClick={() => void loadNotifications()}>
+        <button className="student-secondary-button" type="button" onClick={() => { setActionError(""); reload(); }}>
           Refresh
         </button>
       </header>
-      {error && <div className="student-alert error" role="alert">{error}</div>}
+      {(error || actionError) && <div className="student-alert error" role="alert">{error || actionError}</div>}
       {loading ? (
         <div className="student-panel student-state">Loading notifications…</div>
-      ) : notifications.length === 0 ? (
+      ) : error ? null : notifications.length === 0 ? (
         <section className="student-panel student-empty">
           <h2>No notifications yet</h2>
           <p>Updates about your applications will appear here.</p>
@@ -143,7 +104,7 @@ export default function NotificationsPage() {
                   <button
                     className="student-secondary-button"
                     type="button"
-                    disabled={updating === notification.id}
+                    disabled={updating !== null}
                     onClick={() => void handleMarkRead(notification)}
                   >
                     {updating === notification.id ? "Updating…" : "Mark as read"}
@@ -154,6 +115,7 @@ export default function NotificationsPage() {
           ))}
         </div>
       )}
+      <PageControls label="Notification pages" page={page} previous={Boolean(data?.previous)} next={Boolean(data?.next)} disabled={loading || updating !== null} onChange={setPage} />
     </main>
   );
 }

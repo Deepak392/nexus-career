@@ -2,7 +2,7 @@ import pytest
 from django.urls import reverse
 from rest_framework import status
 
-from api.core.audit import get_audit_logs
+from apps.recruiters.models import WorkflowAuditEvent
 from apps.alumni.models import AlumniProfile
 from apps.recruiters.models import Company
 
@@ -32,12 +32,12 @@ class TestRecruiterVerificationWorkflow:
         assert pending_recruiter.company.verified_at is not None
 
         # Assert audit dispatch
-        logs = get_audit_logs()
+        logs = list(WorkflowAuditEvent.objects.values())
         assert len(logs) == 1
         assert logs[0]["action"] == "RECRUITER_VERIFICATION_VERIFIED"
         assert logs[0]["actor_id"] == ipc_admin_user.id
-        assert logs[0]["target_id"] == str(pending_recruiter.company.id)
-        assert logs[0]["target_type"] == "Company"
+        assert logs[0]["object_id"] == pending_recruiter.company.id
+        assert logs[0]["object_type"] == "COMPANY"
 
     def test_ipc_admin_rejects_pending_recruiter_with_reason(
         self, api_client, ipc_admin_user, jwt_auth_headers, pending_recruiter
@@ -63,7 +63,7 @@ class TestRecruiterVerificationWorkflow:
         assert pending_recruiter.company.verified_by == ipc_admin_user
 
         # Assert audit record
-        logs = get_audit_logs()
+        logs = list(WorkflowAuditEvent.objects.values())
         assert len(logs) == 1
         assert logs[0]["action"] == "RECRUITER_VERIFICATION_REJECTED"
         assert logs[0]["details"]["rejection_reason"] == reason
@@ -83,7 +83,7 @@ class TestRecruiterVerificationWorkflow:
         # Database remains untouched
         pending_recruiter.company.refresh_from_db()
         assert pending_recruiter.company.verification_status == Company.VerificationStatus.PENDING
-        assert len(get_audit_logs()) == 0
+        assert WorkflowAuditEvent.objects.count() == 0
 
     def test_nonexistent_recruiter_id_returns_404(
         self, api_client, ipc_admin_user, jwt_auth_headers
@@ -94,7 +94,7 @@ class TestRecruiterVerificationWorkflow:
 
         response = api_client.post(url, {"status": "VERIFIED"}, format="json")
         assert response.status_code == status.HTTP_404_NOT_FOUND
-        assert len(get_audit_logs()) == 0
+        assert WorkflowAuditEvent.objects.count() == 0
 
     def test_disallowed_status_transition_returns_400(
         self, api_client, ipc_admin_user, jwt_auth_headers, pending_recruiter
@@ -110,7 +110,7 @@ class TestRecruiterVerificationWorkflow:
         response = api_client.post(url, {"status": "VERIFIED"}, format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "Disallowed status transition" in response.data["detail"]
-        assert len(get_audit_logs()) == 0
+        assert WorkflowAuditEvent.objects.count() == 0
 
     def test_unsupported_decision_status_returns_400(
         self, api_client, ipc_admin_user, jwt_auth_headers, pending_recruiter
@@ -121,12 +121,24 @@ class TestRecruiterVerificationWorkflow:
 
         response = api_client.post(url, {"status": "SUSPENDED"}, format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
-        assert len(get_audit_logs()) == 0
+        assert WorkflowAuditEvent.objects.count() == 0
 
 
 @pytest.mark.django_db
 class TestAlumniVerificationWorkflow:
     """Tests the IPC administrative decision workflow for alumni profiles and graduation proof."""
+
+    def test_both_review_endpoints_require_uploaded_evidence(self, api_client, ipc_admin_user, pending_alumni_profile):
+        api_client.force_authenticate(user=ipc_admin_user)
+        pending_alumni_profile.graduation_proof.delete()
+        for url, payload in (
+            (reverse("admin-alumni-verify", args=[pending_alumni_profile.pk]), {"status": "VERIFIED"}),
+            (reverse("ipc-alumni-verification-action", args=[pending_alumni_profile.pk, "verify"]), {}),
+        ):
+            response = api_client.post(url, payload, format="json")
+            assert response.status_code == status.HTTP_400_BAD_REQUEST
+            assert "graduation_proof" in response.data
+        assert WorkflowAuditEvent.objects.count() == 0
 
     def test_ipc_admin_verifies_pending_alumnus_successfully(
         self, api_client, ipc_admin_user, jwt_auth_headers, pending_alumni_profile
@@ -148,12 +160,12 @@ class TestAlumniVerificationWorkflow:
         assert pending_alumni_profile.verified_at is not None
 
         # Assert audit dispatch
-        logs = get_audit_logs()
+        logs = list(WorkflowAuditEvent.objects.values())
         assert len(logs) == 1
         assert logs[0]["action"] == "ALUMNI_VERIFICATION_VERIFIED"
         assert logs[0]["actor_id"] == ipc_admin_user.id
-        assert logs[0]["target_id"] == str(pending_alumni_profile.id)
-        assert logs[0]["target_type"] == "AlumniProfile"
+        assert logs[0]["object_id"] == pending_alumni_profile.id
+        assert logs[0]["object_type"] == "ALUMNI"
 
     def test_ipc_admin_rejects_pending_alumnus_with_reason(
         self, api_client, ipc_admin_user, jwt_auth_headers, pending_alumni_profile
@@ -175,11 +187,12 @@ class TestAlumniVerificationWorkflow:
 
         pending_alumni_profile.refresh_from_db()
         assert pending_alumni_profile.verification_status == AlumniProfile.VerificationStatus.REJECTED
-        assert pending_alumni_profile.verified_by_id == ipc_admin_user.id
-        assert pending_alumni_profile.verified_at is not None
+        assert pending_alumni_profile.reviewed_by_id == ipc_admin_user.id
+        assert pending_alumni_profile.reviewed_at is not None
+        assert pending_alumni_profile.verified_at is None
         assert pending_alumni_profile.verification_rejection_reason == reason
 
-        logs = get_audit_logs()
+        logs = list(WorkflowAuditEvent.objects.values())
         assert len(logs) == 1
         assert logs[0]["action"] == "ALUMNI_VERIFICATION_REJECTED"
         assert logs[0]["details"]["rejection_reason"] == reason
@@ -194,7 +207,7 @@ class TestAlumniVerificationWorkflow:
         response = api_client.post(url, {"status": "REJECTED", "rejection_reason": ""}, format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "rejection_reason" in response.data
-        assert len(get_audit_logs()) == 0
+        assert WorkflowAuditEvent.objects.count() == 0
 
     def test_nonexistent_alumnus_id_returns_404(
         self, api_client, ipc_admin_user, jwt_auth_headers
@@ -205,7 +218,7 @@ class TestAlumniVerificationWorkflow:
 
         response = api_client.post(url, {"status": "VERIFIED"}, format="json")
         assert response.status_code == status.HTTP_404_NOT_FOUND
-        assert len(get_audit_logs()) == 0
+        assert WorkflowAuditEvent.objects.count() == 0
 
     def test_disallowed_alumni_status_transition_returns_400(
         self, api_client, ipc_admin_user, jwt_auth_headers, pending_alumni_profile
@@ -220,4 +233,4 @@ class TestAlumniVerificationWorkflow:
         response = api_client.post(url, {"status": "VERIFIED"}, format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "Disallowed status transition" in response.data["detail"]
-        assert len(get_audit_logs()) == 0
+        assert WorkflowAuditEvent.objects.count() == 0

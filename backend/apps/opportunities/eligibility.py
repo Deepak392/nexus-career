@@ -57,6 +57,16 @@ def evaluate_eligibility(opportunity, profile=None):
             "missing_fields": ["student profile", *required_fields],
         }
 
+    academic_criteria = {"minimum_cgpa", "graduation_years", "degree_programmes", "departments"}
+    if academic_criteria.intersection(criteria) and profile.academic_verified_at is None:
+        return {
+            "status": "INCOMPLETE_PROFILE",
+            "eligible": None,
+            "checks": [],
+            "reasons": ["Your academic details must be verified by the university for this opportunity."],
+            "missing_fields": ["academic verification"],
+        }
+
     if "minimum_cgpa" in criteria:
         minimum = Decimal(str(criteria["minimum_cgpa"]))
         actual = profile.cgpa

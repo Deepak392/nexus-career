@@ -223,6 +223,11 @@ class AlumniVerificationActionSerializer(serializers.Serializer):
     def validate_reason(self, value):
         return value.strip()
 
+    def validate(self, attrs):
+        if self.context.get("reject") and len(attrs.get("reason", "")) < 10:
+            raise serializers.ValidationError({"reason": "Provide at least 10 characters explaining the rejection."})
+        return attrs
+
 
 
 class AlumniEngagementMetricsSerializer(serializers.Serializer):
@@ -245,6 +250,7 @@ class AlumniVerificationSerializer(serializers.Serializer):
         help_text="Verification decision: VERIFIED or REJECTED.",
     )
     rejection_reason = serializers.CharField(
+        max_length=1000,
         required=False,
         allow_blank=True,
         default="",
@@ -255,9 +261,9 @@ class AlumniVerificationSerializer(serializers.Serializer):
         status_val = attrs.get("status")
         reason = attrs.get("rejection_reason", "").strip()
 
-        if status_val == AlumniProfile.VerificationStatus.REJECTED and not reason:
+        if status_val == AlumniProfile.VerificationStatus.REJECTED and len(reason) < 10:
             raise serializers.ValidationError(
-                {"rejection_reason": "A rejection reason is required when rejecting an alumnus profile."}
+                {"rejection_reason": "Provide at least 10 characters explaining the rejection."}
             )
 
         attrs["rejection_reason"] = reason
@@ -272,7 +278,7 @@ class AlumniVerificationResponseSerializer(serializers.Serializer):
     department = serializers.CharField(help_text="Department.")
     degree_programme = serializers.CharField(help_text="Degree programme.")
     graduation_year = serializers.IntegerField(help_text="Graduation year.")
-    graduation_proof = serializers.CharField(allow_null=True, required=False, help_text="Evidence document URL or path.")
+    graduation_proof = serializers.CharField(allow_null=True, required=False, help_text="Authenticated evidence download path.")
     rejection_reason = serializers.CharField(required=False, allow_blank=True)
     verified_by = serializers.IntegerField(allow_null=True, required=False)
     verified_at = serializers.DateTimeField(allow_null=True, required=False)

@@ -4,11 +4,11 @@ Thanks for contributing! Please follow these rules so the project stays easy to 
 
 ## 1. Local setup
 
-1. Clone the repo and open the project folder.
-2. Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to any password for your own laptop.
-3. Start everything with `docker compose up --build` (or `make up`).
-4. Apply migrations in a second terminal with `docker compose exec backend python manage.py migrate` (or `make migrate`).
-5. Open http://localhost:8000.
+1. Clone the repo, open the project folder, and start Docker Desktop.
+2. Copy `.env.example` to `.env` if you do not already have one. In PowerShell, run `Copy-Item .env.example .env`. Set `POSTGRES_PASSWORD` and replace `DJANGO_SECRET_KEY` with a random local development value.
+3. From the project folder, run `docker compose up -d --build --wait`. Django applies migrations on startup.
+4. If you want sample data, run `docker compose exec backend python manage.py seed_demo`. The command prints the shared local demo password. Try `rahul_student` in the student portal, `arjun_recruiter` in the recruiter portal, or `ipc_admin` through the sign-in page.
+5. Open [the frontend](http://localhost:5173). Check [the backend health endpoint](http://localhost:8000/api/v1/health/) if the frontend cannot connect. A healthy backend returns `{"status":"ok"}`.
 
 Never commit `.env`. It is listed in `.gitignore`.
 
@@ -62,7 +62,7 @@ Every pull request into `main` runs these checks. All of them must pass before y
 | Check | What it does | If it fails |
 |---|---|---|
 | CI / Backend | Validates `docker-compose.yml`, starts PostgreSQL and Django in Docker, checks required packages, runs `manage.py check`, checks for missing migrations, applies migrations and runs the tests | Open the failed step. Common causes: a package missing from `requirements`, or a model change without a migration (run `make makemigrations`) |
-| CI / Frontend | `npm ci`, dependency audit report, lint and build | Run `npm run lint` and `npm run build` in `frontend/` and fix the errors |
+| CI / Frontend | `npm ci`, dependency audit report, lint, tests and build | Run `npm run lint`, `npm test`, and `npm run build` in `frontend/` and fix the errors |
 | Code Quality | Runs `ruff` on the backend and fails on real errors | Fix the reported lines |
 | Security | Scans the history for committed secrets (gitleaks) and reports vulnerable backend packages (pip-audit) | See the secrets note below |
 
