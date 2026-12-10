@@ -21,6 +21,8 @@ The SRS (section 12.2) requires three separate environments. This page describes
 
 Run `make seed` explicitly when you need synthetic accounts in the local debug database. The hosted deployment script applies migrations without creating demo users. If an earlier deployment seeded demo accounts into a hosted database, review and disable those accounts and revoke their sessions before admitting real users.
 
+For a local setup without Docker, install the backend and test dependencies with `python -m pip install -r backend/requirements/development.txt`.
+
 Run every `make` command from the project folder.
 
 ## Configuration
@@ -49,7 +51,7 @@ The team decided to host on Vercel (free Hobby plan). Vercel builds from GitHub 
 | Part | Planned Vercel project | Root directory | Notes |
 |---|---|---|---|
 | Frontend | `nexus-career` | `frontend` | Vite build. `frontend/vercel.json` rewrites all routes to `index.html`, so React routes work on refresh |
-| Backend | `nexus-career-api` | `backend` | Django runs as a serverless function. Vercel finds it through `WSGI_APPLICATION` |
+| Backend | `nexus-career-api` | `backend` | Use the Django preset and the default build and install commands. Vercel reads `backend/requirements.txt` during framework detection. |
 | Database | Hosted PostgreSQL (Neon) | n/a | Use the pooled connection string, because serverless functions open many short connections |
 
 ### Hosted environment variables
@@ -77,6 +79,12 @@ Set these in the Vercel dashboard. Never commit them.
 | `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | Backend | SMTP login from the provider |
 | `EMAIL_USE_TLS` | Backend | `true` |
 | `DEFAULT_FROM_EMAIL` | Backend | The sender address shown on password reset emails |
+
+#### Hosted login troubleshooting
+
+Find the Django project in the Vercel dashboard by checking for the `backend` root directory. Open its deployment URL with `/api/v1/health/` appended. A working API returns JSON with `status` set to `ok`. If the dashboard only has the project with the `frontend` root directory, deploy the Django API before configuring sign-in.
+
+In the frontend project, enable access to System Environment Variables and set `VITE_API_BASE_URL` to the Django HTTPS URL ending in `/api/v1` for the environment you are testing. The Vercel build checks this value when system variables are enabled. In the API project, set `DJANGO_ALLOWED_HOSTS` to the API hostname and `CORS_ALLOWED_ORIGINS` to the exact frontend origin. Redeploy the project after changing its variables. [Vercel environment variables](https://vercel.com/docs/environment-variables/managing-environment-variables)
 
 ### Staging deployment
 

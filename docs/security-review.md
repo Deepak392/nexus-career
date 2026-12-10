@@ -43,7 +43,7 @@ Review date: 25 November 2026. Updated: 9 December 2026 (finding 3 fixed, findin
 - Set a page limit and a time limit.
 - Treat extracted text as untrusted: never render it as HTML and never write it to logs.
 - Store only the text the eligibility feature needs.
-- Pin the parsing library in `requirements/base.txt`, so Dependabot and `pip-audit` watch it.
+- Pin the parsing library in `backend/requirements.txt`, so Dependabot and `pip-audit` watch it.
 - Return a clean error for unreadable files, with no stack trace.
 
 ## Tests
