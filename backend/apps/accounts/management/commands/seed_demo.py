@@ -9,10 +9,11 @@ and in-app notifications.
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.alumni.models import AlumniProfile, ReferralRequest, ReferralRequestHistory
@@ -26,6 +27,18 @@ from apps.students.models import StudentProfile
 User = get_user_model()
 
 DEMO_PASSWORD = "NexusDemo@2026!"
+
+# Hosts of the Docker Compose database and a developer's own machine.
+LOCAL_DB_HOSTS = {"", "db", "localhost", "127.0.0.1", "::1"}
+
+
+def database_host():
+    return (connection.settings_dict.get("HOST") or "").strip()
+
+
+def demo_seed_is_safe():
+    """Demo data (with a public superuser password) is only for local development."""
+    return settings.DEBUG and database_host() in LOCAL_DB_HOSTS
 
 MINIMAL_PDF = (
     b"%PDF-1.4\n"
@@ -60,8 +73,31 @@ def _upsert_user(username, email, role, first_name, last_name, is_verified=True,
 class Command(BaseCommand):
     help = "Seed idempotent demo accounts, companies, opportunities, applications, alumni, referrals, and notifications."
 
-    @transaction.atomic
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--allow-non-local",
+            action="store_true",
+            help=(
+                "Seed even when DEBUG is off or the database is not local. "
+                "The demo accounts, including a superuser, share a password that is "
+                "public in this repository, so never use this on a real deployment."
+            ),
+        )
+
     def handle(self, *args, **options):
+        if not options["allow_non_local"] and not demo_seed_is_safe():
+            self.stderr.write(
+                self.style.WARNING(
+                    "Skipping demo seed: it only runs with DJANGO_DEBUG=true against a local "
+                    f"database (host one of {sorted(LOCAL_DB_HOSTS)}). The demo accounts use a "
+                    "public password."
+                )
+            )
+            return
+        self._seed()
+
+    @transaction.atomic
+    def _seed(self):
         now = timezone.now()
 
         # 1. Admin & IPC Admin Accounts

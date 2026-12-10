@@ -26,7 +26,8 @@ services:
              python manage.py runserver 0.0.0.0:8000"
     environment:
       DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
-      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-only-change-this-to-a-random-secret-of-at-least-50-characters}
+      # No built-in fallback key: with debug off, Django refuses to start without a real one.
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend,nexus.local}
       STUDENT_EMAIL_DOMAIN: ${STUDENT_EMAIL_DOMAIN:-scds.saiuniversity.edu.in}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000}
@@ -50,7 +51,8 @@ services:
       - "8000:8000"
     volumes:
       - ./backend:/app
-      - private_media_data:/app/private_media
+      # Must match PRIVATE_MEDIA_ROOT above, or uploads are lost when the container is recreated.
+      - private_media_data:/var/lib/nexus/private_media
     depends_on:
       db:
         condition: service_healthy

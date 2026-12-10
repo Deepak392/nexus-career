@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
 import { getApiErrorMessage } from "../services/auth";
+import { MAX_UPLOAD_MB } from "../utils/uploads";
 import {
   getStudentProfile,
   isProfileNotFound,
@@ -230,7 +231,7 @@ export default function StudentProfilePage() {
           <section className="student-resume-box">
             <div>
               <h3>Resume (PDF)</h3>
-              <p>{profile?.has_resume ? "A resume is currently saved privately in your profile." : "A PDF resume (maximum 5 MB) is required for platform applications."}</p>
+              <p>{profile?.has_resume ? "A resume is currently saved privately in your profile." : `A PDF resume (maximum ${MAX_UPLOAD_MB} MB) is required for platform applications.`}</p>
             </div>
             <input
               type="file"
