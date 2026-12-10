@@ -73,7 +73,6 @@ INSTALLED_APPS = [
     "apps.notifications.apps.NotificationsConfig",
     "apps.alumni.apps.AlumniConfig",
 ]
-
 AUTH_USER_MODEL = "accounts.User"
 
 MIDDLEWARE = [

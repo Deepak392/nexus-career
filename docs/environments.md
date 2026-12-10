@@ -37,6 +37,9 @@ Settings are read from environment variables, so no code changes are needed betw
 
 The backend reads its database connection from `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGHOST` and `PGPORT`. Docker Compose sets these.
 
+If `DATABASE_URL` is set, it is used instead of these variables. For Neon, use the pooled connection string with `sslmode=require`.
+
+
 ## Hosting (Vercel)
 
 The team decided to host on Vercel (free Hobby plan). Vercel builds from GitHub and does not use the Docker images. On the Hobby plan, only repositories in the owner's own GitHub account can be deployed, so the projects are created under the repository owner's Vercel account.
@@ -61,6 +64,7 @@ Set these in the Vercel dashboard. Never commit them.
 | `STUDENT_EMAIL_DOMAIN` | Backend | `scds.saiuniversity.edu.in` |
 | `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGHOST`, `PGPORT` | Backend | From the hosted database |
 | `PGSSLMODE` | Backend | `require` |
+| `DJANGO_SECURE_HSTS_SECONDS` | Backend | Optional. Defaults to `31536000` when debug is off |
 | `EMAIL_HOST` | Backend | SMTP server of the chosen mail provider |
 | `EMAIL_PORT` | Backend | `587` |
 | `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | Backend | SMTP login from the provider |
@@ -144,5 +148,4 @@ The Docker image runs Django's development server (`runserver`), so it is for lo
 
 - Backup schedule and retention period for the hosted database (the SRS requires a retention policy)
 - Resume storage service
-- Health-check endpoint (SRS 12.3, point 6)
 - Structured logging and monitoring (SRS 12.3, point 7)
