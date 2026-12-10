@@ -8,12 +8,12 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from api.core.files import PRIVATE_PDF_RENDERERS, private_pdf_download
-from apps.notifications.models import Notification
+from api.core.permissions import IsRecruiter
 from apps.recruiters.models import Company
-from apps.recruiters.permissions import IsRecruiter
 
-from .models import Application, ApplicationStatusHistory
+from .models import Application
 from .serializers import ApplicationReviewSerializer, RecruiterApplicationSerializer
+from .services import recruiter_review_statuses, transition_application_status
 
 
 class RecruiterApplicationViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
@@ -47,21 +47,12 @@ class RecruiterApplicationViewSet(mixins.ListModelMixin, viewsets.GenericViewSet
         application = get_object_or_404(
             self.company_applications().select_for_update(of=("self",)), pk=pk,
         )
-        if next_status not in Application.REVIEW_TRANSITIONS.get(application.status, ()):
+        if next_status not in recruiter_review_statuses(application.status):
             raise ValidationError({"status": "This transition is unavailable for the current application status."})
-        application.status = next_status
-        application.save(update_fields=["status", "updated_at"])
-        ApplicationStatusHistory.objects.create(
+        application = transition_application_status(
             application=application,
-            status=next_status,
-            changed_by=request.user,
+            new_status=next_status,
+            actor=request.user,
             note=serializer.validated_data.get("note", ""),
-        )
-        Notification.objects.create(
-            recipient=application.student,
-            notification_type=Notification.NotificationType.APPLICATION_STATUS_UPDATED,
-            title="Application status updated",
-            message=f"Your application for {application.opportunity.title} is now {application.get_status_display().lower()}.",
-            application=application,
         )
         return Response(RecruiterApplicationSerializer(application).data)

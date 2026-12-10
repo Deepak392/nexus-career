@@ -6,9 +6,12 @@ class Notification(models.Model):
     class NotificationType(models.TextChoices):
         APPLICATION_SUBMITTED = "APPLICATION_SUBMITTED", "Application submitted"
         APPLICATION_STATUS_UPDATED = "APPLICATION_STATUS_UPDATED", "Application status updated"
+        APPLICATION_STATUS_CHANGED = "APPLICATION_STATUS_CHANGED", "Application status changed"
         REFERRAL_REQUEST = "REFERRAL_REQUEST", "New referral request"
         REFERRAL_STATUS = "REFERRAL_STATUS", "Referral request update"
         REFERRAL_MORE_INFO = "REFERRAL_MORE_INFO", "More information requested"
+        OPPORTUNITY_APPROVED = "OPPORTUNITY_APPROVED", "Opportunity approved"
+        OPPORTUNITY_REJECTED = "OPPORTUNITY_REJECTED", "Opportunity rejected"
 
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL,

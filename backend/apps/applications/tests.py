@@ -12,7 +12,7 @@ from rest_framework.test import APITestCase
 from apps.applications.models import Application, ApplicationStatusHistory
 from apps.notifications.models import Notification
 from apps.opportunities.models import Opportunity
-from apps.recruiters.models import Company, RecruiterProfile
+from apps.recruiters.models import Company, RecruiterProfile, WorkflowAuditEvent
 from apps.students.models import StudentProfile
 
 User = get_user_model()
@@ -170,7 +170,12 @@ class EligibilityAndApplicationAPITests(APITestCase):
         self.assertEqual(reviewed.data["status_history"][-1]["status"], "UNDER_REVIEW")
         self.assertTrue(Notification.objects.filter(
             recipient=self.student, application_id=application_id,
-            notification_type=Notification.NotificationType.APPLICATION_STATUS_UPDATED,
+            notification_type=Notification.NotificationType.APPLICATION_STATUS_CHANGED,
+        ).exists())
+        self.assertTrue(WorkflowAuditEvent.objects.filter(
+            actor=self.recruiter, object_id=application_id,
+            object_type=WorkflowAuditEvent.ObjectType.APPLICATION,
+            action=WorkflowAuditEvent.Action.APPLICATION_STATUS_CHANGED,
         ).exists())
 
     def test_eligibility_explains_each_unmet_criterion(self):

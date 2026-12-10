@@ -482,6 +482,8 @@ class AlumniGraduationProofDownloadView(APIView):
 @transaction.atomic
 def review_alumni(pk, actor, decision, reason):
     profile = get_object_or_404(AlumniProfile.objects.select_for_update(), pk=pk)
+    if profile.user_id == actor.pk:
+        raise PermissionDenied("Alumni cannot verify themselves.")
     pending = AlumniProfile.VerificationStatus.PENDING
     verified = AlumniProfile.VerificationStatus.VERIFIED
     if profile.verification_status != pending:
@@ -547,7 +549,7 @@ class AlumniVerificationView(APIView):
         serializer = AlumniVerificationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         profile = review_alumni(
-            id, request.user, serializer.validated_data["status"], serializer.validated_data["rejection_reason"],
+            id, request.user, serializer.validated_data["status"], serializer.validated_data.get("rejection_reason", ""),
         )
         return Response(AlumniVerificationResponseSerializer({
             "id": profile.pk,

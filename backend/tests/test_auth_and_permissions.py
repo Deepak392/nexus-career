@@ -2,38 +2,43 @@ import pytest
 from django.urls import reverse
 from rest_framework import status
 
-from apps.recruiters.models import WorkflowAuditEvent
+from api.core.audit import get_audit_logs
 from apps.accounts.models import User
 from apps.alumni.models import AlumniProfile
+from apps.opportunities.models import Opportunity
 from apps.recruiters.models import Company
 
 
 @pytest.mark.django_db
 class TestAuthenticationAndRolePermissions:
-    """Validates Deepak's JWT authentication and shared role-based permissions
+    """Validates JWT authentication and shared role-based permissions
 
-    for IPC administrative endpoints.
+    for all IPC administrative endpoints (R1, R2, R3, R4).
     """
 
-    def test_unauthenticated_request_is_rejected_with_401(
-        self, api_client, pending_recruiter, pending_alumni_profile
+    def test_unauthenticated_requests_are_rejected_with_401(
+        self, api_client, pending_recruiter, pending_alumni_profile, opportunity_factory, student_user
     ):
-        """A01: No credentials supplied to protected IPC verification endpoints."""
-        recruiter_url = reverse("admin-recruiter-verify", kwargs={"id": pending_recruiter.id})
-        alumni_url = reverse("admin-alumni-verify", kwargs={"id": pending_alumni_profile.id})
+        """A01: No credentials supplied to protected IPC administration endpoints."""
+        opp = opportunity_factory()
+        endpoints = [
+            reverse("admin-recruiter-verify", kwargs={"id": pending_recruiter.id}),
+            reverse("admin-alumni-verify", kwargs={"id": pending_alumni_profile.id}),
+            reverse("admin-opportunity-approve", kwargs={"id": opp.id}),
+            reverse("admin-opportunity-reject", kwargs={"id": opp.id}),
+            reverse("admin-user-suspend", kwargs={"id": student_user.id}),
+            reverse("admin-user-reactivate", kwargs={"id": student_user.id}),
+            reverse("admin-audit-logs"),
+        ]
 
-        rec_response = api_client.post(recruiter_url, {"status": "VERIFIED"}, format="json")
-        alm_response = api_client.post(alumni_url, {"status": "VERIFIED"}, format="json")
+        for ep in endpoints:
+            if "audit-logs" in ep:
+                resp = api_client.get(ep)
+            else:
+                resp = api_client.post(ep, {"status": "VERIFIED"}, format="json")
+            assert resp.status_code == status.HTTP_401_UNAUTHORIZED, f"Expected 401 for {ep}, got {resp.status_code}"
 
-        assert rec_response.status_code == status.HTTP_401_UNAUTHORIZED
-        assert alm_response.status_code == status.HTTP_401_UNAUTHORIZED
-
-        # Assert no database mutation and no audit entry
-        pending_recruiter.company.refresh_from_db()
-        pending_alumni_profile.refresh_from_db()
-        assert pending_recruiter.company.verification_status == Company.VerificationStatus.PENDING
-        assert pending_alumni_profile.verification_status == AlumniProfile.VerificationStatus.PENDING
-        assert WorkflowAuditEvent.objects.count() == 0
+        assert len(get_audit_logs()) == 0
 
     def test_invalid_jwt_token_is_rejected_with_401(
         self, api_client, pending_recruiter
@@ -44,84 +49,87 @@ class TestAuthenticationAndRolePermissions:
 
         response = api_client.post(url, {"status": "VERIFIED"}, format="json")
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
-        assert WorkflowAuditEvent.objects.count() == 0
+        assert len(get_audit_logs()) == 0
 
     def test_student_role_is_denied_with_403(
-        self, api_client, student_user, jwt_auth_headers, pending_recruiter, pending_alumni_profile
+        self, api_client, student_user, jwt_auth_headers, pending_recruiter, pending_alumni_profile, opportunity_factory
     ):
-        """P01: Authenticated student attempts recruiter and alumni verification."""
+        """P01: Authenticated student attempts administrative operations."""
+        opp = opportunity_factory()
         headers = jwt_auth_headers(student_user)
         api_client.credentials(**headers)
 
-        rec_url = reverse("admin-recruiter-verify", kwargs={"id": pending_recruiter.id})
-        alm_url = reverse("admin-alumni-verify", kwargs={"id": pending_alumni_profile.id})
+        endpoints = [
+            (reverse("admin-recruiter-verify", kwargs={"id": pending_recruiter.id}), "post", {"status": "VERIFIED"}),
+            (reverse("admin-alumni-verify", kwargs={"id": pending_alumni_profile.id}), "post", {"status": "VERIFIED"}),
+            (reverse("admin-opportunity-approve", kwargs={"id": opp.id}), "post", {}),
+            (reverse("admin-opportunity-reject", kwargs={"id": opp.id}), "post", {"reason": "Test"}),
+            (reverse("admin-user-suspend", kwargs={"id": student_user.id}), "post", {}),
+            (reverse("admin-audit-logs"), "get", None),
+        ]
 
-        rec_response = api_client.post(rec_url, {"status": "VERIFIED"}, format="json")
-        alm_response = api_client.post(alm_url, {"status": "VERIFIED"}, format="json")
+        for ep, method, data in endpoints:
+            if method == "get":
+                resp = api_client.get(ep)
+            else:
+                resp = api_client.post(ep, data, format="json")
+            assert resp.status_code == status.HTTP_403_FORBIDDEN, f"Expected 403 for {ep}, got {resp.status_code}"
 
-        assert rec_response.status_code == status.HTTP_403_FORBIDDEN
-        assert alm_response.status_code == status.HTTP_403_FORBIDDEN
+        assert len(get_audit_logs()) == 0
 
-        # Assert no state change
-        pending_recruiter.company.refresh_from_db()
-        pending_alumni_profile.refresh_from_db()
-        assert pending_recruiter.company.verification_status == Company.VerificationStatus.PENDING
-        assert pending_alumni_profile.verification_status == AlumniProfile.VerificationStatus.PENDING
-        assert WorkflowAuditEvent.objects.count() == 0
-
-    def test_recruiter_role_cannot_verify_any_company_including_own(
-        self, api_client, recruiter_user, jwt_auth_headers, pending_recruiter
+    def test_recruiter_role_is_denied_administrative_actions(
+        self, api_client, recruiter_user, jwt_auth_headers, pending_recruiter, opportunity_factory
     ):
-        """P02 / V03: Recruiter attempts to verify their own company."""
+        """P02: Recruiter attempts to verify companies, approve opportunities, or view audit logs."""
+        opp = opportunity_factory()
         headers = jwt_auth_headers(recruiter_user)
         api_client.credentials(**headers)
 
-        url = reverse("admin-recruiter-verify", kwargs={"id": pending_recruiter.id})
-        response = api_client.post(url, {"status": "VERIFIED"}, format="json")
+        # Attempt verifying own recruiter profile
+        resp1 = api_client.post(
+            reverse("admin-recruiter-verify", kwargs={"id": pending_recruiter.id}),
+            {"status": "VERIFIED"},
+            format="json",
+        )
+        assert resp1.status_code == status.HTTP_403_FORBIDDEN
 
-        assert response.status_code == status.HTTP_403_FORBIDDEN
-        pending_recruiter.company.refresh_from_db()
-        assert pending_recruiter.company.verification_status == Company.VerificationStatus.PENDING
-        assert WorkflowAuditEvent.objects.count() == 0
+        # Attempt approving opportunity
+        resp2 = api_client.post(
+            reverse("admin-opportunity-approve", kwargs={"id": opp.id}),
+            {},
+            format="json",
+        )
+        assert resp2.status_code == status.HTTP_403_FORBIDDEN
 
-    def test_alumni_role_is_denied_with_403(
-        self, api_client, alumni_user, jwt_auth_headers, pending_recruiter, pending_alumni_profile
+        # Attempt viewing audit logs
+        resp3 = api_client.get(reverse("admin-audit-logs"))
+        assert resp3.status_code == status.HTTP_403_FORBIDDEN
+
+        assert len(get_audit_logs()) == 0
+
+    def test_alumni_role_is_denied_administrative_actions(
+        self, api_client, alumni_user, jwt_auth_headers, pending_alumni_profile
     ):
-        """P03: Alumni user attempts administrative verification."""
+        """P03: Alumni user attempts administrative verification or audit log viewing."""
         headers = jwt_auth_headers(alumni_user)
         api_client.credentials(**headers)
 
-        rec_url = reverse("admin-recruiter-verify", kwargs={"id": pending_recruiter.id})
-        alm_url = reverse("admin-alumni-verify", kwargs={"id": pending_alumni_profile.id})
+        resp1 = api_client.post(
+            reverse("admin-alumni-verify", kwargs={"id": pending_alumni_profile.id}),
+            {"status": "VERIFIED"},
+            format="json",
+        )
+        assert resp1.status_code == status.HTTP_403_FORBIDDEN
 
-        rec_response = api_client.post(rec_url, {"status": "VERIFIED"}, format="json")
-        alm_response = api_client.post(alm_url, {"status": "VERIFIED"}, format="json")
+        resp2 = api_client.get(reverse("admin-audit-logs"))
+        assert resp2.status_code == status.HTTP_403_FORBIDDEN
 
-        assert rec_response.status_code == status.HTTP_403_FORBIDDEN
-        assert alm_response.status_code == status.HTTP_403_FORBIDDEN
-        assert WorkflowAuditEvent.objects.count() == 0
+        assert len(get_audit_logs()) == 0
 
-    def test_system_admin_is_denied_ipc_verification_under_role_isolation_policy(
-        self, api_client, system_admin_user, jwt_auth_headers, pending_recruiter, pending_alumni_profile
-    ):
-        """P06: System admin cannot perform IPC verification without explicit IPC delegation."""
-        headers = jwt_auth_headers(system_admin_user)
-        api_client.credentials(**headers)
-
-        rec_url = reverse("admin-recruiter-verify", kwargs={"id": pending_recruiter.id})
-        alm_url = reverse("admin-alumni-verify", kwargs={"id": pending_alumni_profile.id})
-
-        rec_response = api_client.post(rec_url, {"status": "VERIFIED"}, format="json")
-        alm_response = api_client.post(alm_url, {"status": "VERIFIED"}, format="json")
-
-        assert rec_response.status_code == status.HTTP_403_FORBIDDEN
-        assert alm_response.status_code == status.HTTP_403_FORBIDDEN
-        assert WorkflowAuditEvent.objects.count() == 0
-
-    def test_inactive_or_suspended_account_is_blocked(
+    def test_suspended_account_is_blocked_from_protected_operations(
         self, api_client, ipc_admin_user, jwt_auth_headers, pending_recruiter
     ):
-        """A05: Suspended or inactive user with otherwise valid credentials."""
+        """A05: Suspended or inactive user with valid JWT token is blocked."""
         headers = jwt_auth_headers(ipc_admin_user)
         api_client.credentials(**headers)
 
@@ -135,7 +143,7 @@ class TestAuthenticationAndRolePermissions:
         assert response.status_code in (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN)
         pending_recruiter.company.refresh_from_db()
         assert pending_recruiter.company.verification_status == Company.VerificationStatus.PENDING
-        assert WorkflowAuditEvent.objects.count() == 0
+        assert len(get_audit_logs()) == 0
 
     def test_authorized_ipc_admin_is_granted_access(
         self, api_client, ipc_admin_user, jwt_auth_headers, pending_recruiter

@@ -12,12 +12,14 @@ class HealthView(APIView):
     permission_classes = [AllowAny]
 
     @extend_schema(
+        summary="Service health check",
+        description="Public liveness check confirming the backend is up. Requires no authentication.",
         responses={
             200: inline_serializer(
-                name="HealthResponse",
-                fields={"status": serializers.CharField()},
+                name="HealthCheckResponse",
+                fields={"status": serializers.CharField(default="ok")},
             )
-        }
+        },
     )
     def get(self, request):
         return Response({"status": "ok"})

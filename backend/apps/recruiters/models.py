@@ -81,7 +81,9 @@ class WorkflowAuditEvent(models.Model):
     class ObjectType(models.TextChoices):
         COMPANY = "COMPANY", "Company"
         OPPORTUNITY = "OPPORTUNITY", "Opportunity"
-        ALUMNI = "ALUMNI", "Alumni profile"
+        USER = "USER", "User"
+        ALUMNI = "ALUMNI", "Alumni"
+        APPLICATION = "APPLICATION", "Application"
 
     class Action(models.TextChoices):
         COMPANY_CREATED = "COMPANY_CREATED", "Company created"
@@ -97,6 +99,12 @@ class WorkflowAuditEvent(models.Model):
         RECRUITER_VERIFICATION_REJECTED = "RECRUITER_VERIFICATION_REJECTED", "Recruiter rejected"
         ALUMNI_VERIFICATION_VERIFIED = "ALUMNI_VERIFICATION_VERIFIED", "Alumni verified"
         ALUMNI_VERIFICATION_REJECTED = "ALUMNI_VERIFICATION_REJECTED", "Alumni rejected"
+
+        USER_SUSPENDED = "USER_SUSPENDED", "User suspended"
+        USER_REACTIVATED = "USER_REACTIVATED", "User reactivated"
+        ALUMNI_VERIFIED = "ALUMNI_VERIFIED", "Alumni verified"
+        ALUMNI_REJECTED = "ALUMNI_REJECTED", "Alumni rejected"
+        APPLICATION_STATUS_CHANGED = "APPLICATION_STATUS_CHANGED", "Application status changed"
 
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,

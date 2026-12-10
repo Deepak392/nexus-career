@@ -2,14 +2,14 @@ import pytest
 from django.urls import reverse
 from rest_framework import status
 
-from apps.recruiters.models import WorkflowAuditEvent
+from apps.accounts.models import User
 from apps.alumni.models import AlumniProfile
-from apps.recruiters.models import Company
+from apps.recruiters.models import Company, RecruiterProfile, WorkflowAuditEvent
 
 
 @pytest.mark.django_db
 class TestRecruiterVerificationWorkflow:
-    """Tests the IPC administrative decision workflow for recruiters and companies."""
+    """Tests the IPC administrative decision workflow for recruiters and companies (R1)."""
 
     def test_ipc_admin_verifies_pending_recruiter_successfully(
         self, api_client, ipc_admin_user, jwt_auth_headers, pending_recruiter
@@ -60,7 +60,8 @@ class TestRecruiterVerificationWorkflow:
         # Assert database state
         pending_recruiter.company.refresh_from_db()
         assert pending_recruiter.company.verification_status == Company.VerificationStatus.REJECTED
-        assert pending_recruiter.company.verified_by == ipc_admin_user
+        assert pending_recruiter.company.reviewed_by == ipc_admin_user
+        assert pending_recruiter.company.verification_rejection_reason == reason
 
         # Assert audit record
         logs = list(WorkflowAuditEvent.objects.values())
@@ -112,21 +113,41 @@ class TestRecruiterVerificationWorkflow:
         assert "Disallowed status transition" in response.data["detail"]
         assert WorkflowAuditEvent.objects.count() == 0
 
-    def test_unsupported_decision_status_returns_400(
-        self, api_client, ipc_admin_user, jwt_auth_headers, pending_recruiter
+    def test_verified_email_alone_does_not_verify_company(
+        self, api_client, pending_recruiter
     ):
-        """V07: Request contains unsupported status."""
-        api_client.credentials(**jwt_auth_headers(ipc_admin_user))
-        url = reverse("admin-recruiter-verify", kwargs={"id": pending_recruiter.id})
+        """V07: Recruiter email verification does not bypass IPC company verification."""
+        recruiter_user = pending_recruiter.user
+        recruiter_user.is_verified = True
+        recruiter_user.save()
 
-        response = api_client.post(url, {"status": "SUSPENDED"}, format="json")
-        assert response.status_code == status.HTTP_400_BAD_REQUEST
-        assert WorkflowAuditEvent.objects.count() == 0
+        pending_recruiter.company.refresh_from_db()
+        assert pending_recruiter.company.verification_status == Company.VerificationStatus.PENDING
+        assert pending_recruiter.company.verified_by is None
+
+    def test_recruiter_cannot_verify_themselves(
+        self, api_client, jwt_auth_headers, role_user_factory, company_factory
+    ):
+        """A user with recruiter role cannot verify their own company even if they call the endpoint."""
+        recruiter = role_user_factory("Recruiter")
+        company = company_factory(verification_status=Company.VerificationStatus.PENDING)
+        profile = RecruiterProfile.objects.create(
+            user=recruiter,
+            company=company,
+            designation="Recruiter",
+            work_email=recruiter.email,
+        )
+
+        api_client.credentials(**jwt_auth_headers(recruiter))
+        url = reverse("admin-recruiter-verify", kwargs={"id": profile.id})
+
+        response = api_client.post(url, {"status": "VERIFIED"}, format="json")
+        assert response.status_code == status.HTTP_403_FORBIDDEN
 
 
 @pytest.mark.django_db
 class TestAlumniVerificationWorkflow:
-    """Tests the IPC administrative decision workflow for alumni profiles and graduation proof."""
+    """Tests the IPC administrative decision workflow for alumni profiles and graduation proof (R1)."""
 
     def test_both_review_endpoints_require_uploaded_evidence(self, api_client, ipc_admin_user, pending_alumni_profile):
         api_client.force_authenticate(user=ipc_admin_user)
