@@ -31,7 +31,6 @@
   pointer-events: none;
 }
 .auth-visual-brand { display: flex; align-items: center; gap: 11px; color: #fff; font-size: 18px; font-weight: 650; letter-spacing: -.03em; }
-.auth-visual-logo { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 8px; background: #5974b1; color: #fff; font-size: 19px; font-weight: 800; }
 .auth-visual-copy { position: relative; z-index: 1; max-width: 520px; margin: auto 0; padding: 64px 0; }
 .auth-visual-eyebrow { margin: 0 0 15px; color: #aabbdc; font-size: 10px; font-weight: 800; letter-spacing: .17em; }
 .auth-visual-copy h2 { margin: 0; color: #fff; font-size: clamp(2.1rem, 4.3vw, 3.45rem); font-weight: 710; line-height: 1.08; letter-spacing: -.055em; }

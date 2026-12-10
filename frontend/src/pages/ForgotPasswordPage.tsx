@@ -28,7 +28,10 @@ export default function ForgotPasswordPage() {
   return (
     <section className="auth-page">
       <aside className="auth-visual">
-        <div className="auth-visual-brand"><span className="auth-visual-logo">N</span><span>Nexus Career</span></div>
+        <div className="auth-visual-brand">
+          <span className="nexus-logo" aria-hidden="true" />
+          <span>Nexus Career</span>
+        </div>
         <div className="auth-visual-copy">
           <p className="auth-visual-eyebrow">ACCOUNT RECOVERY</p>
           <h2>Get back to your career network.</h2>
@@ -44,7 +47,7 @@ export default function ForgotPasswordPage() {
 
       <div className="auth-card auth-recovery-card">
         <div className="auth-brand">
-          <span className="auth-logo">NC</span>
+          <span className="nexus-logo" aria-hidden="true" />
           <span>Nexus Career</span>
         </div>
         {submitted ? (

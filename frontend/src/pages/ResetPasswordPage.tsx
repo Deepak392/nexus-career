@@ -48,7 +48,10 @@ export default function ResetPasswordPage() {
   return (
     <section className="auth-page">
       <aside className="auth-visual">
-        <div className="auth-visual-brand"><span className="auth-visual-logo">N</span><span>Nexus Career</span></div>
+        <div className="auth-visual-brand">
+          <span className="nexus-logo" aria-hidden="true" />
+          <span>Nexus Career</span>
+        </div>
         <div className="auth-visual-copy">
           <p className="auth-visual-eyebrow">SECURE ACCOUNT ACCESS</p>
           <h2>A fresh start, with a secure password.</h2>
@@ -64,7 +67,7 @@ export default function ResetPasswordPage() {
 
       <div className="auth-card auth-recovery-card">
         <div className="auth-brand">
-          <span className="auth-logo">NC</span>
+          <span className="nexus-logo" aria-hidden="true" />
           <span>Nexus Career</span>
         </div>
 

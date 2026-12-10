@@ -90,7 +90,7 @@ export default function Layout() {
       {!isAuthPage && (
         <aside className="sidebar">
           <NavLink to="/" className="sidebar-brand" aria-label="Nexus Career home">
-            <span className="sidebar-brand-mark">N</span>
+            <span className="nexus-logo sidebar-brand-mark" aria-hidden="true" />
             <span className="sidebar-brand-name">Nexus <strong>Career</strong></span>
           </NavLink>
 
