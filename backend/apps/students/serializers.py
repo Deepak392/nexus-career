@@ -1,3 +1,6 @@
+from functools import partial
+
+from django.db import transaction
 from rest_framework import serializers
 
 from .models import StudentProfile
@@ -85,6 +88,7 @@ class StudentProfileSerializer(serializers.ModelSerializer):
         ):
             validated_data["academic_verified_at"] = None
         updated = super().update(instance, validated_data)
-        if old_resume and (remove_resume or replacing_resume):
-            old_resume.delete(save=False)
+        if old_resume and (remove_resume or replacing_resume) and old_resume.name != updated.resume.name:
+            # FieldFile.delete() clears the instance's current field, even after replacement.
+            transaction.on_commit(partial(old_resume.storage.delete, old_resume.name), robust=True)
         return updated
