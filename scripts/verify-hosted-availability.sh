@@ -1,78 +1,88 @@
 #!/usr/bin/env bash
-# Checks that a Nexus Career environment is up. Every number printed here is
-# measured; anything that cannot be checked is reported as skipped or failed.
-#
-# Local (Docker Compose):  bash scripts/verify-hosted-availability.sh
-# Hosted (e.g. Vercel):    BACKEND_URL=https://<api domain> FRONTEND_URL=https://<frontend domain> \
-#                          bash scripts/verify-hosted-availability.sh
 set -euo pipefail
 
-BACKEND_URL="${BACKEND_URL:-http://localhost:8000}"
-FRONTEND_URL="${FRONTEND_URL:-http://localhost:5173}"
-BACKEND_URL="${BACKEND_URL%/}"
-FRONTEND_URL="${FRONTEND_URL%/}"
-
-# Row counts come straight from the database, which is only reachable for the
-# local Compose stack. Set CHECK_LOCAL_DB=0 to skip it, or 1 to force it.
-case "$BACKEND_URL" in
-  http://localhost*|http://127.0.0.1*) CHECK_LOCAL_DB="${CHECK_LOCAL_DB:-1}" ;;
-  *) CHECK_LOCAL_DB="${CHECK_LOCAL_DB:-0}" ;;
+mode="${1:-}"
+case "$mode" in
+  --staging)
+    : "${BACKEND_URL:?Set BACKEND_URL to the staging API HTTPS origin}"
+    : "${FRONTEND_URL:?Set FRONTEND_URL to the staging frontend HTTPS origin}"
+    ;;
+  "")
+    BACKEND_URL="${BACKEND_URL:-http://localhost:8000}"
+    FRONTEND_URL="${FRONTEND_URL:-http://localhost:5173}"
+    ;;
+  *) echo "Usage: $0 [--staging]" >&2; exit 2 ;;
 esac
 
-fail() { echo "  FAILED: $*" >&2; exit 1; }
-
-echo "=================================================================="
-echo " Nexus Career - Environment Availability Check"
-echo " Backend:  ${BACKEND_URL}"
-echo " Frontend: ${FRONTEND_URL}"
-echo "=================================================================="
-
-echo "[1/5] Backend health (${BACKEND_URL}/api/v1/health/), 5 probes..."
-for i in 1 2 3 4 5; do
-  RESULT=$(curl -s -o /dev/null -w "%{http_code} %{time_total}" "${BACKEND_URL}/api/v1/health/" || true)
-  CODE="${RESULT%% *}"
-  echo "  Probe #$i: HTTP ${CODE} (${RESULT#* }s)"
-  [ "$CODE" = "200" ] || fail "health check returned HTTP ${CODE}"
-done
-
-echo "[2/5] Frontend (${FRONTEND_URL}/ and a client-side route)..."
-for path in "/" "/login"; do
-  CODE=$(curl -s -o /dev/null -w "%{http_code}" "${FRONTEND_URL}${path}" || true)
-  echo "  ${path}: HTTP ${CODE}"
-  [ "$CODE" = "200" ] || fail "frontend ${path} returned HTTP ${CODE}"
-done
-
-echo "[3/5] Public API and schema..."
-OPPS_BODY=$(curl -s -w "\n%{http_code}" "${BACKEND_URL}/api/v1/opportunities/" || true)
-API_CODE="${OPPS_BODY##*$'\n'}"
-OPPS_COUNT=$(printf '%s' "$OPPS_BODY" | grep -o '"count":[0-9]*' | head -1 | cut -d: -f2 || true)
-SCHEMA_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${BACKEND_URL}/api/schema/" || true)
-echo "  Opportunities API: HTTP ${API_CODE} (published opportunities reported by the API: ${OPPS_COUNT:-unknown})"
-echo "  OpenAPI schema:    HTTP ${SCHEMA_CODE}"
-[ "$API_CODE" = "200" ] || fail "opportunities API returned HTTP ${API_CODE}"
-[ "$SCHEMA_CODE" = "200" ] || fail "schema returned HTTP ${SCHEMA_CODE}"
-
-echo "[4/5] Database row counts..."
-if [ "$CHECK_LOCAL_DB" = "1" ]; then
-  DB_USER="${POSTGRES_USER:-nexus_user}"
-  DB_NAME="${POSTGRES_DB:-nexus_career}"
-  USERS=$(docker compose exec -T db psql -U "$DB_USER" -d "$DB_NAME" -tAc "SELECT count(*) FROM users;") \
-    || fail "could not query the local database container"
-  OPPS=$(docker compose exec -T db psql -U "$DB_USER" -d "$DB_NAME" -tAc "SELECT count(*) FROM opportunities;") \
-    || fail "could not query the local database container"
-  echo "  users: ${USERS}, opportunities: ${OPPS}"
-else
-  echo "  Skipped: the database is not the local Compose container."
+BACKEND_URL="${BACKEND_URL%/}"
+FRONTEND_URL="${FRONTEND_URL%/}"
+if [[ "$mode" == --staging ]]; then
+  https_origin='^https://[a-zA-Z0-9.-]+(:[0-9]+)?$'
+  if [[ ! "$BACKEND_URL" =~ $https_origin || ! "$FRONTEND_URL" =~ $https_origin || "${BACKEND_URL,,}" == "${FRONTEND_URL,,}" ]]; then
+    echo 'Use distinct HTTPS origins for the staging frontend and API, without paths.' >&2
+    exit 2
+  fi
 fi
 
-echo "[5/5] Security headers on the API..."
-HEADERS=$(curl -sI "${BACKEND_URL}/api/v1/health/" || true)
-for header in "x-content-type-options" "x-frame-options" "referrer-policy"; do
-  LINE=$(printf '%s\n' "$HEADERS" | grep -i "^${header}:" || true)
-  [ -n "$LINE" ] || fail "missing ${header} header"
-  echo "  ${LINE%$'\r'}"
-done
+http() {
+  curl --silent --show-error --connect-timeout 10 --max-time 30 "$@"
+}
+
+require_200() {
+  local url="$1" result
+  result=$(http -o /dev/null -w '%{http_code} (%{time_total}s)' "$url")
+  echo "  $url — HTTP $result"
+  [[ "$result" == '200 '* ]]
+}
+
+read_header() {
+  local name="$1"
+  awk -v name="$name" 'tolower($0) ~ ("^" name ":[[:space:]]*") {
+    sub(/^[^:]+:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print
+  }'
+}
 
 echo "=================================================================="
-echo " SUCCESS: all checks above passed"
+echo " Nexus Career — Hosted Environment Availability Check (Sprint 4)"
+echo "=================================================================="
+
+echo '[1/5] Checking API health and response times...'
+for i in {1..5}; do
+  require_200 "${BACKEND_URL}/api/v1/health/"
+done
+
+echo '[2/5] Checking the frontend and a direct sign-in route...'
+require_200 "${FRONTEND_URL}/"
+require_200 "${FRONTEND_URL}/login/student"
+
+echo '[3/5] Checking the database-backed opportunities API and OpenAPI schema...'
+require_200 "${BACKEND_URL}/api/v1/opportunities/"
+require_200 "${BACKEND_URL}/api/schema/"
+
+echo '[4/5] Checking permission for browser requests from the frontend origin...'
+cors=$(http -f -D - -o /dev/null -X OPTIONS \
+  -H "Origin: ${FRONTEND_URL}" \
+  -H 'Access-Control-Request-Method: POST' \
+  -H 'Access-Control-Request-Headers: authorization, content-type' \
+  "${BACKEND_URL}/api/v1/auth/logout/")
+allowed_origin=$(read_header access-control-allow-origin <<< "$cors")
+allowed_headers=$(read_header access-control-allow-headers <<< "$cors")
+allowed_methods=$(read_header access-control-allow-methods <<< "$cors")
+allowed_headers="${allowed_headers,,}"
+allowed_methods="${allowed_methods^^}"
+if [[ "$allowed_origin" != "$FRONTEND_URL" ]] \
+  || [[ ",${allowed_headers//[[:space:]]/}," != *,authorization,* ]] \
+  || [[ ",${allowed_headers//[[:space:]]/}," != *,content-type,* ]] \
+  || [[ ",${allowed_methods//[[:space:]]/}," != *,POST,* ]]; then
+  echo 'The API did not allow the frontend origin and the headers needed for authenticated writes.' >&2
+  exit 1
+fi
+
+echo '[5/5] Checking API response headers...'
+headers=$(http -f -D - -o /dev/null "${BACKEND_URL}/api/v1/health/")
+[[ "$(read_header x-content-type-options <<< "$headers")" == nosniff ]]
+[[ "$(read_header x-frame-options <<< "$headers")" == DENY ]]
+
+echo "=================================================================="
+echo " SUCCESS: Availability checks passed"
 echo "=================================================================="

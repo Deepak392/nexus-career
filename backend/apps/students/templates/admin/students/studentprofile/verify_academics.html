@@ -1,0 +1,25 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+  <p>Confirm that these details match the university's academic records.</p>
+  <table>
+    <thead>
+      <tr><th>University email</th><th>Student ID</th><th>Department</th><th>Degree programme</th><th>Graduation year</th><th>CGPA</th></tr>
+    </thead>
+    <tbody>
+      {% for profile in profiles %}
+        <tr><td>{{ profile.user.email }}</td><td>{{ profile.student_id|default_if_none:"—" }}</td><td>{{ profile.department }}</td><td>{{ profile.degree_programme }}</td><td>{{ profile.graduation_year }}</td><td>{{ profile.cgpa|default_if_none:"—" }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <form method="post">
+    {% csrf_token %}
+    {% for profile in profiles %}
+      <input type="hidden" name="{{ action_checkbox_name }}" value="{{ profile.pk }}">
+    {% endfor %}
+    <input type="hidden" name="action" value="verify_academic_record">
+    <input type="hidden" name="confirm_review" value="yes">
+    <input type="hidden" name="snapshot" value="{{ snapshot }}">
+    <input type="submit" value="Verify these academic records">
+    <a href="{% url 'admin:students_studentprofile_changelist' %}">Cancel</a>
+  </form>
+{% endblock %}

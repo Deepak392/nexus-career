@@ -31,7 +31,6 @@ ALLOWED_HOSTS = [
 ]
 # Vercel sets these to the deployment's own host names (no scheme), so preview
 # and production deployments of the backend accept their own URLs.
-ON_VERCEL = os.getenv("VERCEL") == "1"
 for _vercel_host_var in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
     _vercel_host = os.getenv(_vercel_host_var, "").strip()
     if _vercel_host and _vercel_host not in ALLOWED_HOSTS:
@@ -84,7 +83,6 @@ INSTALLED_APPS = [
     "apps.notifications.apps.NotificationsConfig",
     "apps.alumni.apps.AlumniConfig",
 ]
-
 AUTH_USER_MODEL = "accounts.User"
 
 MIDDLEWARE = [
@@ -195,40 +193,31 @@ DEFAULT_FROM_EMAIL = os.getenv(
 
 # Keep resume files outside static/public URL routing.
 MEDIA_ROOT = Path(os.environ.get("PRIVATE_MEDIA_ROOT", BASE_DIR / "private_media"))
-DATA_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
-
-# Largest resume or graduation proof accepted, in MB. Vercel rejects request
-# bodies above 4.5 MB, so the hosted backend must set this to 4.
-MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "5"))
-
-# Private file storage. Locally, files go to MEDIA_ROOT on disk. A serverless
-# host such as Vercel has no lasting writable disk, so there the files must go
-# to a private S3-compatible bucket (AWS S3, Cloudflare R2, Supabase Storage...).
-# Downloads still go through the API's permission checks; the bucket stays private.
-PRIVATE_STORAGE_BUCKET = os.getenv("PRIVATE_STORAGE_BUCKET", "").strip()
+PRIVATE_MEDIA_BUCKET = os.getenv("PRIVATE_MEDIA_BUCKET", "").strip()
+if os.getenv("VERCEL") == "1" and not PRIVATE_MEDIA_BUCKET:
+    raise ImproperlyConfigured("Set PRIVATE_MEDIA_BUCKET for durable private uploads on Vercel.")
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
-if PRIVATE_STORAGE_BUCKET:
+if PRIVATE_MEDIA_BUCKET:
     STORAGES["default"] = {
         "BACKEND": "storages.backends.s3.S3Storage",
         "OPTIONS": {
-            "bucket_name": PRIVATE_STORAGE_BUCKET,
-            "endpoint_url": os.getenv("PRIVATE_STORAGE_ENDPOINT_URL") or None,
-            "region_name": os.getenv("PRIVATE_STORAGE_REGION") or None,
-            "access_key": os.getenv("PRIVATE_STORAGE_ACCESS_KEY_ID"),
-            "secret_key": os.getenv("PRIVATE_STORAGE_SECRET_ACCESS_KEY"),
-            "default_acl": "private",
+            "bucket_name": PRIVATE_MEDIA_BUCKET,
+            "region_name": os.getenv("PRIVATE_MEDIA_REGION") or None,
+            "endpoint_url": os.getenv("PRIVATE_MEDIA_ENDPOINT_URL") or None,
+            "default_acl": None,
+            "custom_domain": None,
             "querystring_auth": True,
-            "file_overwrite": False,
+            "querystring_expire": 60,
         },
     }
-elif ON_VERCEL:
-    raise ImproperlyConfigured(
-        "Set PRIVATE_STORAGE_BUCKET (and the other PRIVATE_STORAGE_* variables) on Vercel. "
-        "Its disk is read-only, so uploaded resumes cannot be stored locally."
-    )
+DATA_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
+
+# Largest resume or graduation proof accepted, in MB. Vercel rejects request
+# bodies above the configured platform limit, so leave room for multipart data.
+MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "5"))
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -242,6 +231,8 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "password_reset": "5/hour",
         "password_reset_confirm": "10/hour",
+        "student_email_resend": "5/hour",
+        "student_email_confirm": "20/hour",
     },
 }
 

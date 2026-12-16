@@ -3,15 +3,18 @@ import { defineConfig, loadEnv } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig(({ command, mode }) => {
-  const env = loadEnv(mode, process.cwd(), 'VITE_')
+  if (command === 'build' && process.env.VERCEL === '1') {
+    const apiBase = loadEnv(mode, process.cwd(), 'VITE_').VITE_API_BASE_URL
+    const apiUrl = URL.parse(apiBase ?? '')
+    const hostname = apiUrl?.hostname.replace(/\.$/, '') ?? ''
+    const loopback = hostname === 'localhost' || hostname.endsWith('.localhost') ||
+      hostname.startsWith('127.') || hostname === '[::1]'
 
-  // Without VITE_API_BASE_URL the app silently calls http://localhost:8000,
-  // which never works for visitors. Stop a Vercel build that forgot it.
-  if (command === 'build' && process.env.VERCEL === '1' && !env.VITE_API_BASE_URL) {
-    throw new Error(
-      'VITE_API_BASE_URL is not set. Add it in the Vercel project settings, ' +
-        'for example https://<backend domain>/api/v1, then redeploy.',
-    )
+    if (!apiUrl || apiUrl.protocol !== 'https:' || loopback ||
+        !apiUrl.pathname.replace(/\/$/, '').endsWith('/api/v1') ||
+        apiUrl.username || apiUrl.password || apiUrl.search || apiUrl.hash) {
+      throw new Error('Set VITE_API_BASE_URL in the Vercel frontend project to the public HTTPS Django API URL ending in /api/v1. Redeploy the frontend after saving it.')
+    }
   }
 
   return {

@@ -31,6 +31,7 @@ class ApplicationSubmissionNotificationTests(APITestCase):
             email="notification-applicant@example.com",
             password="StrongPass123!",
             role=User.Role.STUDENT,
+            is_verified=True,
         )
         recruiter = User.objects.create_user(
             username="notification-recruiter",
@@ -65,6 +66,7 @@ class ApplicationSubmissionNotificationTests(APITestCase):
             degree_programme="B.Tech",
             graduation_year=2027,
             cgpa="8.50",
+            academic_verified_at=timezone.now(),
             skills=["Python"],
         )
         profile.resume.save(

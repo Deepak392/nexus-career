@@ -122,7 +122,10 @@ export default function RegisterPage() {
   return (
     <section className="auth-page">
       <aside className="auth-visual">
-        <div className="auth-visual-brand"><span className="auth-visual-logo">N</span><span>Nexus Career</span></div>
+        <div className="auth-visual-brand">
+          <span className="nexus-logo" aria-hidden="true" />
+          <span>Nexus Career</span>
+        </div>
         <div className="auth-visual-copy">
           <p className="auth-visual-eyebrow">JOIN THE CAMPUS NETWORK</p>
           <h2>Build meaningful connections beyond graduation.</h2>
@@ -137,7 +140,7 @@ export default function RegisterPage() {
       </aside>
       <div className="auth-card">
         <div className="auth-brand">
-          <span className="auth-logo">NC</span>
+          <span className="nexus-logo" aria-hidden="true" />
           <span>Nexus Career</span>
         </div>
 

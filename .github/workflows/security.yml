@@ -47,4 +47,4 @@ jobs:
 
       - name: Audit backend requirements (report only)
         continue-on-error: true
-        run: pip-audit -r backend/requirements/base.txt
+        run: pip-audit -r backend/requirements.txt

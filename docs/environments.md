@@ -7,7 +7,7 @@ The SRS (section 12.2) requires three separate environments. This page describes
 | Environment | Purpose | Data | Status |
 |---|---|---|---|
 | Development | Local development and integration | Synthetic test data only | In use (Docker Compose) |
-| Staging | Integration, QA and UAT | Synthetic or anonymized data | Not set up yet. Vercel preview deployments are a possible option. |
+| Staging | Integration, QA and UAT | Synthetic test data only | Uses separate Vercel projects once provisioned. |
 | Production | Actual deployment | Approved real user data | Planned on Vercel (see Hosting). Not created yet. |
 
 **Rule:** real student resumes and personal information must not be copied into development or staging without an approved and secure process.
@@ -18,6 +18,10 @@ The SRS (section 12.2) requires three separate environments. This page describes
 2. Run `make up` (or `docker compose up --build`).
 3. In a second terminal run `make migrate`.
 4. Open http://localhost:5173 (frontend) and http://localhost:8000 (backend).
+
+Run `make seed` explicitly when you need synthetic accounts in the local debug database. The hosted deployment script applies migrations without creating demo users. If an earlier deployment seeded demo accounts into a hosted database, review and disable those accounts and revoke their sessions before admitting real users.
+
+For a local setup without Docker, install the backend and test dependencies with `python -m pip install -r backend/requirements/development.txt`.
 
 Run every `make` command from the project folder.
 
@@ -34,15 +38,8 @@ Settings are read from environment variables, so no code changes are needed betw
 | `CORS_ALLOWED_ORIGINS` | Frontend addresses allowed to call the API | `http://localhost:5173,http://localhost:3000` |
 | `STUDENT_EMAIL_DOMAIN` | Allowed student email domain | `scds.saiuniversity.edu.in` |
 | `VITE_API_BASE_URL` | Backend API address used by the frontend | `http://localhost:8000/api/v1` |
-| `MAX_UPLOAD_MB` / `VITE_MAX_UPLOAD_MB` | Largest resume or graduation proof, in MB (backend check / frontend label) | `5` |
-| `DJANGO_STATIC_ROOT` | Where `collectstatic` puts the admin and API-docs styling | `backend/staticfiles` |
-| `PRIVATE_MEDIA_ROOT` | Folder for uploaded files when no bucket is set | `/var/lib/nexus/private_media` in Docker (a named volume) |
 
-The backend reads its database connection from `DATABASE_URL` when it is set (for example Neon's pooled connection string, including `?sslmode=require`). Otherwise it uses `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGHOST` and `PGPORT`, which Docker Compose sets.
-
-### Demo data
-
-On start, the local backend container runs `seed_demo`, which creates demo accounts for every role. They share one password that is written in this repository, and `sys_admin` is a superuser. The command therefore only runs with `DJANGO_DEBUG=true` against a local database (`db`, `localhost` or `127.0.0.1`) and skips itself everywhere else. Never seed a hosted database.
+The backend reads its database connection from `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGHOST` and `PGPORT`. Docker Compose sets these.
 
 If `DATABASE_URL` is set, it is used instead of these variables. For Neon, use the pooled connection string with `sslmode=require`.
 
@@ -54,28 +51,28 @@ The team decided to host on Vercel (free Hobby plan). Vercel builds from GitHub 
 | Part | Planned Vercel project | Root directory | Notes |
 |---|---|---|---|
 | Frontend | `nexus-career` | `frontend` | Vite build. `frontend/vercel.json` rewrites all routes to `index.html`, so React routes work on refresh |
-| Backend | `nexus-career-api` | `backend` | Django runs as a serverless function. Vercel finds `manage.py`; because `ASGI_APPLICATION` is also set, it serves `config/asgi.py`. It runs `collectstatic` (using `STATIC_ROOT`) and serves the admin and API-docs styling from its CDN |
+| Backend | `nexus-career-api` | `backend` | Use the Django preset and the default build and install commands. Vercel reads `backend/requirements.txt` during framework detection. |
 | Database | Hosted PostgreSQL (Neon) | n/a | Use the pooled connection string, because serverless functions open many short connections |
 
 ### Hosted environment variables
+
+Set backend `MAX_UPLOAD_MB` and frontend `VITE_MAX_UPLOAD_MB` to the same positive integer (default 5). Use 4 for a 4.5 MB request limit to leave room for multipart data. For preview origins, prefer an explicit allowlist. Optional `CORS_ALLOWED_ORIGIN_REGEXES` accepts space-separated patterns anchored to the team's frontend project.
 
 Set these in the Vercel dashboard. Never commit them.
 
 | Variable | Project | Value |
 |---|---|---|
-| `VITE_API_BASE_URL` | Frontend | `https://<backend domain>/api/v1`. The Vercel build stops with an error if it is missing |
-| `VITE_MAX_UPLOAD_MB` | Frontend | `4` |
+| `VITE_API_BASE_URL` | Frontend | `https://<backend domain>/api/v1` |
 | `DJANGO_DEBUG` | Backend | `false` |
 | `DJANGO_SECRET_KEY` | Backend | Long random value (required when debug is off) |
-| `DJANGO_ALLOWED_HOSTS` | Backend | The backend's custom domain, if any. Vercel's own deployment URLs are added automatically |
+| `DJANGO_ALLOWED_HOSTS` | Backend | The backend's domain |
 | `CORS_ALLOWED_ORIGINS` | Backend | `https://<frontend domain>` |
-| `CORS_ALLOWED_ORIGIN_REGEXES` | Backend | Optional, for frontend preview URLs, e.g. `^https://nexus-career-[a-z0-9-]+-<team>\.vercel\.app$` (separate several with spaces) |
-| `MAX_UPLOAD_MB` | Backend | `4` (Vercel rejects request bodies above 4.5 MB) |
-| `PRIVATE_STORAGE_BUCKET` | Backend | Name of a private S3-compatible bucket for uploaded files. Required on Vercel: the backend refuses to start there without it |
-| `PRIVATE_STORAGE_ENDPOINT_URL` | Backend | The provider's S3 endpoint (leave empty for AWS S3) |
-| `PRIVATE_STORAGE_REGION` | Backend | The bucket's region (`auto` for Cloudflare R2) |
-| `PRIVATE_STORAGE_ACCESS_KEY_ID`, `PRIVATE_STORAGE_SECRET_ACCESS_KEY` | Backend | An access key limited to that bucket |
+| `FRONTEND_BASE_URL` | Backend | `https://<frontend domain>` for email verification and password reset links |
 | `STUDENT_EMAIL_DOMAIN` | Backend | `scds.saiuniversity.edu.in` |
+| `PRIVATE_MEDIA_BUCKET` | Backend | Private S3-compatible bucket with public access blocked |
+| `PRIVATE_MEDIA_REGION` | Backend | Bucket region, when required by the provider |
+| `PRIVATE_MEDIA_ENDPOINT_URL` | Backend | HTTPS endpoint for S3-compatible providers, when needed |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Backend | Scoped storage credentials when the runtime has no workload identity |
 | `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGHOST`, `PGPORT` | Backend | From the hosted database |
 | `PGSSLMODE` | Backend | `require` |
 | `DJANGO_SECURE_HSTS_SECONDS` | Backend | Optional. Defaults to `31536000` when debug is off |
@@ -85,26 +82,39 @@ Set these in the Vercel dashboard. Never commit them.
 | `EMAIL_USE_TLS` | Backend | `true` |
 | `DEFAULT_FROM_EMAIL` | Backend | The sender address shown on password reset emails |
 
+#### Hosted login troubleshooting
+
+Find the Django project in the Vercel dashboard by checking for the `backend` root directory. Open its deployment URL with `/api/v1/health/` appended. A working API returns JSON with `status` set to `ok`. If the dashboard only has the project with the `frontend` root directory, deploy the Django API before configuring sign-in.
+
+In the frontend project, enable access to System Environment Variables and set `VITE_API_BASE_URL` to the Django HTTPS URL ending in `/api/v1` for the environment you are testing. The Vercel build checks this value when system variables are enabled. In the API project, set `DJANGO_ALLOWED_HOSTS` to the API hostname and `CORS_ALLOWED_ORIGINS` to the exact frontend origin. Redeploy the project after changing its variables. [Vercel environment variables](https://vercel.com/docs/environment-variables/managing-environment-variables)
+
+### Staging deployment
+
+1. Create separate Vercel frontend and API projects linked to this repository. Suggested names are `nexus-career-staging` and `nexus-career-api-staging`. Use the `frontend` and `backend` root directories. Deploy the reviewed release branch as a Preview and assign stable staging origins for the frontend and API. [Vercel Preview environments](https://vercel.com/docs/deployments/environments)
+2. Give the staging API a fresh PostgreSQL database, a private bucket, its own Django secret, and an SMTP sender configured to deliver only to approved test addresses. Use the staging API origin in `VITE_API_BASE_URL` and the staging frontend origin in `CORS_ALLOWED_ORIGINS` and `FRONTEND_BASE_URL`.
+3. Apply migrations using the staging database connection. Create synthetic accounts through the app or an authorized staging administrator. The local `seed_demo` command is reserved for local debug databases.
+4. Set `BACKEND_URL` and `FRONTEND_URL` to the staging HTTPS origins and run `bash scripts/verify-hosted-availability.sh --staging`. This checks the public routes, a database-backed API route, and the cross-origin request required for authenticated browser actions.
+5. In a browser, confirm a synthetic student's signup email and password reset email. Upload a synthetic PDF, submit an application, and download the PDF as an authorized recruiter. Verify that a recruiter from another company cannot open it. Start with a PDF under 4 MB and check the supported limit in that deployment before publishing an upload limit. Vercel documents function body limits and a separate beta for larger inbound requests. [Vercel Functions limits](https://vercel.com/docs/functions/limitations) · [Larger request bodies beta](https://vercel.com/changelog/vercel-functions-now-support-request-bodies-up-to-20mib)
+
 ### Migrations on the hosted database
 
 Run from a developer machine with the hosted database details. Never commit or share the values.
 
 ```
-HOSTED_PGHOST=<host> HOSTED_PGUSER=<user> HOSTED_PGPASSWORD=<password> HOSTED_PGDATABASE=<db> \
-BACKEND_URL=https://<backend domain> FRONTEND_URL=https://<frontend domain> \
-make deploy-hosted
+docker compose run --rm --no-deps -e PGHOST=<host> -e PGPORT=5432 -e PGUSER=<user> -e PGPASSWORD=<password> -e PGDATABASE=<db> -e PGSSLMODE=require backend python manage.py migrate
 ```
-
-This applies migrations and runs Django's checks against the hosted database, then checks the hosted site. It never seeds demo data. Without `BACKEND_URL` and `FRONTEND_URL` it skips the site check. `make verify-hosted` with the same two variables runs only the site check.
 
 `make backup` and `make restore` only work on the local database container.
 
 ### Known limits of serverless hosting
 
-- The server disk is read-only, so uploaded resumes and graduation proofs are stored in the private bucket set by `PRIVATE_STORAGE_BUCKET` (SRS NFR-SCL-04, NFR-SEC-07). Downloads still go through the API's permission checks.
-- Request bodies are limited to 4.5 MB, hence `MAX_UPLOAD_MB=4` on the hosted site.
+- Vercel requires `PRIVATE_MEDIA_BUCKET` at startup. Store documents in a bucket with public access blocked and verify an upload and authenticated download with synthetic records before admitting real users.
 - There are no persistent background processes.
 - Django admin and API documentation pages need static-file handling to look styled.
+
+### Existing private documents
+
+Docker Compose now persists uploads in `/var/lib/nexus/private_media`. Before recreating an older backend container, copy the contents of that directory to an access-controlled backup. If the old setup wrote to `/app/private_media`, preserve the existing volume and verify the restored files as well. Restore the files into the new volume with UID 1000 ownership. For a move to object storage, copy the backed-up files into the private bucket using their existing relative names, including the `private/` prefix. Database records already reference those names. Check an existing download and a new upload before retiring the old storage.
 
 ### Rollback
 
@@ -120,7 +130,7 @@ These commands work against the local database container.
 | `make backup` | Saves a dump to `backups/latest.dump` |
 | `make restore` | Replaces the current tables with the dump |
 
-Backups are ignored by Git (everything in `backups/` except `.gitkeep`, both `.dump` and `.sql` files). A dump can contain personal data, so never commit or share one.
+Backups are ignored by Git (`backups/` is in `.gitignore`). A dump can contain personal data, so never commit or share one.
 
 Restore test, local only:
 
@@ -136,8 +146,8 @@ Never run the wipe command outside your own laptop.
 
 On every pull request into `main`, GitHub Actions runs:
 
-- **Backend job:** validates `docker-compose.yml`, starts PostgreSQL and Django in Docker, checks dependencies, runs `manage.py check`, checks for missing migrations, applies migrations and runs the tests. It then runs the backend the production way (debug off, `check --deploy`, `collectstatic`, and a health request to gunicorn).
-- **Frontend job:** `npm ci`, a dependency audit report, lint and build.
+- **Backend job:** validates `docker-compose.yml`, starts PostgreSQL and Django in Docker, runs system and migration checks, and runs pytest across `tests/`, `api/`, and `apps/`.
+- **Frontend job:** `npm ci`, a dependency audit report, lint, tests and build.
 - **Code Quality:** `ruff` on the backend for real errors.
 - **Security:** a gitleaks secret scan and a report-only `pip-audit` of the backend packages. Also runs weekly.
 
@@ -146,8 +156,6 @@ A new push to a pull request cancels the older run for that PR. Runs on `main` a
 Dependabot opens weekly pull requests for outdated backend, frontend, GitHub Actions and Docker dependencies. Merge small updates when the checks are green. Major version upgrades (Django, Python, Node) need testing first, so ignore them close to a deadline.
 
 CI uses fake credentials from `.env.example`.
-
-The **CD** workflow runs after CI passes on `main` and publishes the backend image to GitHub Container Registry (`ghcr.io/<owner>/nexus-career-backend`, tagged with the commit and `latest`). Vercel does not use this image; it is there for a container host if the team ever moves to one.
 
 ## Health check
 
@@ -163,10 +171,13 @@ The **CD** workflow runs after CI passes on `main` and publishes the backend ima
 
 ## Production server note
 
-The backend image starts gunicorn by default. Docker Compose replaces that with Django's development server (`runserver`) for local work, and CI checks the gunicorn start separately. On Vercel the backend runs in Vercel's own runtime and the image is not used. To run the image on a plain container host, also serve the static files (for example with a CDN or WhiteNoise) and set `PRIVATE_STORAGE_BUCKET` or mount a volume at `PRIVATE_MEDIA_ROOT`.
+The Docker image runs Django's development server (`runserver`), so it is for local development and CI only. On Vercel the backend runs in Vercel's own runtime and this image is not used. If the hosting changes to a plain server, a production web server (for example gunicorn) must be added first.
 
 ## Still to define
 
 - Backup schedule and retention period for the hosted database (the SRS requires a retention policy)
-- Resume storage service
 - Structured logging and monitoring (SRS 12.3, point 7)
+
+## Backend image publishing
+
+After a successful CI push run on main, CD publishes the tested commit to GHCR with its SHA and the latest tag. Pull request checks do not publish images.

@@ -1,41 +1,40 @@
-"""The demo seeder must never put its public-password accounts on a real deployment."""
+from unittest.mock import patch
 
-from io import StringIO
-from unittest import mock
-
-from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase, override_settings
+from django.core.management.base import CommandError
+from django.test import SimpleTestCase, override_settings
 
-from apps.accounts.management.commands import seed_demo
-
-User = get_user_model()
+from apps.accounts.management.commands.seed_demo import Command
 
 
-class SeedDemoGuardTests(TestCase):
-    def run_seed(self, *args):
-        stderr = StringIO()
-        call_command("seed_demo", *args, stdout=StringIO(), stderr=stderr)
-        return stderr.getvalue()
+@override_settings(DEBUG=True, PRIVATE_MEDIA_BUCKET="")
+class SeedDemoGuardTests(SimpleTestCase):
+    def check_seed(self, host, allowed=False):
+        with patch("apps.accounts.management.commands.seed_demo.settings") as config, patch.object(Command, "seed") as seed:
+            from django.conf import settings
+
+            config.DEBUG = settings.DEBUG
+            config.PRIVATE_MEDIA_BUCKET = settings.PRIVATE_MEDIA_BUCKET
+            config.DATABASES = {"default": {"HOST": host}}
+            if allowed:
+                call_command("seed_demo")
+                seed.assert_called_once()
+            else:
+                with self.assertRaises(CommandError):
+                    call_command("seed_demo")
+                seed.assert_not_called()
 
     @override_settings(DEBUG=False)
-    def test_skips_when_debug_is_off(self):
-        with mock.patch.object(seed_demo, "database_host", return_value="db"):
-            output = self.run_seed()
+    def test_debug_off(self):
+        self.check_seed("db")
 
-        self.assertIn("Skipping demo seed", output)
-        self.assertFalse(User.objects.filter(username="sys_admin").exists())
+    @override_settings(PRIVATE_MEDIA_BUCKET="hosted")
+    def test_remote_storage(self):
+        self.check_seed("localhost")
 
-    @override_settings(DEBUG=True)
-    def test_skips_when_database_is_not_local(self):
-        with mock.patch.object(seed_demo, "database_host", return_value="ep-example.neon.tech"):
-            output = self.run_seed()
+    def test_remote_database(self):
+        self.check_seed("db.example.org")
 
-        self.assertIn("Skipping demo seed", output)
-        self.assertFalse(User.objects.filter(username="sys_admin").exists())
-
-    @override_settings(DEBUG=True)
-    def test_safety_check_allows_local_debug_database(self):
-        for host in ("db", "localhost", "127.0.0.1"):
-            with mock.patch.object(seed_demo, "database_host", return_value=host):
-                self.assertTrue(seed_demo.demo_seed_is_safe())
+    def test_local_database(self):
+        for host in ("localhost", "127.0.0.1", "::1", "db"):
+            self.check_seed(host, allowed=True)

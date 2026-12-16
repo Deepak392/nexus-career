@@ -1,16 +1,10 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
-import { getApiErrorMessage } from "../services/auth";
-import { getStudentApplications, type StudentApplication } from "../services/student";
+import PageControls from "../components/PageControls";
+import { usePagedRequest } from "../hooks/usePagedRequest";
+import { getStudentApplications } from "../services/student";
 import "./StudentPages.css";
-
-interface ApplicationRequest {
-  ownerId: string;
-  applications: StudentApplication[];
-  error: string;
-}
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
@@ -26,39 +20,11 @@ function statusClass(status: string) {
 
 export default function ApplicationsPage() {
   const { user } = useAuth();
-  const [request, setRequest] = useState<ApplicationRequest | null>(null);
-  const ownerId = user?.role === "STUDENT" ? String(user.id) : null;
-  const isCurrentRequest = ownerId !== null && request?.ownerId === ownerId;
-  const applications = isCurrentRequest ? request.applications : [];
-  const error = isCurrentRequest ? request.error : "";
-  const loading = ownerId !== null && !isCurrentRequest;
+  const ownerId = user?.role === "STUDENT" ? user.id : undefined;
+  const { data, page, setPage, error, loading } = usePagedRequest(ownerId !== undefined ? getStudentApplications : null, ownerId);
+  const applications = data?.results ?? [];
 
-  useEffect(() => {
-    if (ownerId === null) return undefined;
-    let active = true;
-    getStudentApplications()
-      .then((response) => {
-        if (active) {
-          setRequest({
-            ownerId,
-            applications: response.results,
-            error: "",
-          });
-        }
-      })
-      .catch((requestError: unknown) => {
-        if (active) {
-          setRequest({
-            ownerId,
-            applications: [],
-            error: getApiErrorMessage(requestError),
-          });
-        }
-      });
-    return () => { active = false; };
-  }, [ownerId]);
-
-  if (ownerId === null) {
+  if (ownerId === undefined) {
     return (
       <main className="student-page">
         <h1>My applications</h1>
@@ -81,7 +47,7 @@ export default function ApplicationsPage() {
       {error && <div className="student-alert error" role="alert">{error}</div>}
       {loading ? (
         <div className="student-panel student-state">Loading your applications…</div>
-      ) : applications.length === 0 ? (
+      ) : error ? null : applications.length === 0 ? (
         <section className="student-panel student-empty">
           <h2>No applications yet</h2>
           <p>When you apply to an eligible platform opportunity, it will appear here.</p>
@@ -124,6 +90,7 @@ export default function ApplicationsPage() {
           ))}
         </div>
       )}
+      <PageControls label="Application pages" page={page} previous={Boolean(data?.previous)} next={Boolean(data?.next)} disabled={loading} onChange={setPage} />
     </main>
   );
 }
