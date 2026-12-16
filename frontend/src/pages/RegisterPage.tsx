@@ -122,27 +122,17 @@ export default function RegisterPage() {
   return (
     <section className="auth-page">
       <aside className="auth-visual">
-        <div className="auth-visual-brand">
+        <Link to="/" className="auth-visual-brand">
           <span className="nexus-logo" aria-hidden="true" />
           <span>Nexus Career</span>
-        </div>
+        </Link>
         <div className="auth-visual-copy">
           <p className="auth-visual-eyebrow">JOIN THE CAMPUS NETWORK</p>
-          <h2>Build meaningful connections beyond graduation.</h2>
-          <p>Create an account that reflects your role in the campus career community. Your registration fields and access are tailored to your account type.</p>
-          <ul className="auth-visual-list">
-            <li><span>01</span> Student opportunity discovery</li>
-            <li><span>02</span> Alumni engagement</li>
-            <li><span>03</span> Recruiter and company workflows</li>
-          </ul>
+          <h2>Join your campus network.</h2>
+          <p>Choose your role to get a workspace tailored to your goals.</p>
         </div>
-        <p className="auth-visual-foot">NEXUS CAREER · UNIVERSITY CAREER PLATFORM</p>
       </aside>
       <div className="auth-card">
-        <div className="auth-brand">
-          <span className="nexus-logo" aria-hidden="true" />
-          <span>Nexus Career</span>
-        </div>
 
         <h1>Create your {selectedAccountType?.label ?? "Student"} account</h1>
         <p className="auth-subtitle">{registrationSubtitle}</p>

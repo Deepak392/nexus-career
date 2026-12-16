@@ -45,7 +45,7 @@ export default function OpportunitiesPage() {
 
       {!loading && !error && data && data.items.length > 0 && (
         <>
-          <p className="muted">{data.total} result(s)</p>
+          <p className="muted">{data.total} {data.total === 1 ? "opportunity" : "opportunities"}</p>
           <div className="grid">
             {data.items.map((opportunity) => (
               <OpportunityCard key={opportunity.id} opportunity={opportunity} />

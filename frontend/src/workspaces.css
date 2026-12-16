@@ -1,0 +1,253 @@
+/* Shared page surfaces and controls, loaded after the feature styles. */
+.app-main :is(.workflow-page, .alumni-page, .student-page, .container) {
+  max-width: 1320px;
+  padding: 32px clamp(18px, 3vw, 42px) 60px;
+  margin-inline: auto;
+}
+.app-main :is(.student-page, .workflow-page, .alumni-page, .container) h1 {
+  margin: 0 0 10px;
+  font-size: clamp(27px, 2.6vw, 36px);
+  line-height: 1.2;
+  letter-spacing: -0.043em;
+}
+.app-main
+  :is(
+    .workflow-panel,
+    .workflow-list-card,
+    .workflow-stat,
+    .student-panel,
+    .student-application-card,
+    .student-notification-card,
+    .alumni-panel,
+    .alumni-metric,
+    .alumni-request-card,
+    .alumni-directory-card,
+    .card
+  ) {
+  border-radius: 16px;
+  box-shadow: 0 3px 12px #18356808;
+  border: 1px solid var(--border);
+  scroll-margin-top: calc(var(--nav-height) + 16px);
+  overflow-wrap: anywhere;
+}
+.app-main :is(.workflow-panel, .student-panel, .alumni-panel) {
+  padding: clamp(18px, 2vw, 28px);
+}
+.app-main :is(.workflow-panel, .student-panel, .alumni-panel) h2 {
+  font-size: 19px;
+  letter-spacing: -0.035em;
+}
+.app-main
+  :is(
+    .workflow-subtitle,
+    .student-subtitle,
+    .alumni-subtitle,
+    .workflow-panel-heading p,
+    .student-panel p,
+    .alumni-panel p,
+    .workflow-list-card p,
+    .student-application-card p,
+    .student-notification-card p
+  ) {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.app-main
+  :is(.workflow-page, .student-page, .alumni-page, .opportunities-page)
+  :is(input, textarea, select) {
+  border-radius: 9px;
+  font-size: 14px;
+}
+.app-main
+  :is(
+    .workflow-button,
+    .student-primary-button,
+    .student-secondary-button,
+    .alumni-primary-button,
+    .alumni-secondary-button,
+    .btn
+  ),
+.auth-page .auth-submit {
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 42px;
+}
+.app-main
+  :is(.workflow-button, .student-primary-button, .alumni-primary-button, .btn):not(.secondary, .danger),
+.auth-page .auth-submit {
+  background: #2354d5;
+  color: white;
+  border-color: #2354d5;
+}
+.app-main
+  :is(.workflow-button, .student-primary-button, .alumni-primary-button, .btn):not(
+    .secondary,
+    .danger
+  ):enabled:hover,
+.auth-page .auth-submit:enabled:hover {
+  background: #173da8;
+}
+.app-main .workflow-stat,
+.app-main .alumni-metric {
+  border-top: 3px solid var(--accent);
+}
+.app-main :is(.workflow-status, .alumni-status, .student-status, .badge) {
+  border-radius: 20px;
+  padding: 5px 11px;
+  font-size: 12px;
+}
+.app-main .opportunities-page > p {
+  margin: 0 0 22px;
+}
+.app-main .opportunities-page .filters {
+  margin-bottom: 24px;
+}
+.opportunities-page .listing {
+  display: flex;
+  flex-direction: column;
+  padding: 22px;
+}
+.listing .company-mark {
+  margin-right: auto;
+}
+.listing .row {
+  flex-wrap: wrap;
+}
+.listing .company {
+  margin: 18px 0 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.opportunities-page .listing h3 {
+  font-size: 18px;
+  margin: 0 0 10px;
+  line-height: 1.4;
+}
+.listing .muted,
+.listing .btn {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.listing .muted svg {
+  flex: none;
+}
+.listing .chips {
+  margin-bottom: 20px;
+}
+.listing .deadline {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.listing .btn {
+  align-self: flex-start;
+}
+.auth-page {
+  background: var(--page-bg);
+}
+.auth-page .auth-visual {
+  background: #11274e;
+  padding: clamp(30px, 4vw, 66px);
+}
+.auth-page .auth-visual::after {
+  inset: auto 0 0;
+  width: 100%;
+  height: min(40vw, 40%);
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+  background: url(/campus.svg) center 65% / cover;
+  mask-image: linear-gradient(transparent, #000 42%);
+}
+.auth-page .auth-visual-copy {
+  margin: 0 0 auto;
+  padding: clamp(36px, 6vh, 80px) 0 min(35vw, 300px);
+}
+.auth-page .auth-visual-copy h2 {
+  font-size: clamp(30px, 3.4vw, 52px);
+  line-height: 1.15;
+}
+.auth-page .auth-visual-copy p {
+  font-size: 16px;
+  color: #d5e1f5;
+}
+.auth-page .auth-visual-brand {
+  text-decoration: none;
+  font: 760 21px var(--display);
+  color: white;
+}
+.auth-page .auth-card {
+  width: min(90%, 620px);
+  border-radius: 20px;
+  padding: clamp(24px, 3vw, 46px);
+  margin: 28px auto;
+}
+.auth-card :is(input, .auth-role-option) {
+  border-radius: 10px;
+}
+.auth-page
+  .auth-card
+  :is(label, input, legend, .auth-role-label, .auth-footer, .auth-form-link, .auth-subtitle) {
+  font-size: 14px;
+}
+.auth-page .auth-card input {
+  min-height: 46px;
+}
+.auth-page .auth-role-description {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.auth-page .auth-role-option.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.auth-page .auth-form-link,
+.auth-page .auth-footer a {
+  color: var(--accent);
+}
+@media (max-width: 850px) {
+  .auth-page {
+    display: block;
+    min-height: 100dvh;
+    padding-bottom: 12px;
+  }
+  .auth-page .auth-visual {
+    display: block;
+    min-height: 0;
+    padding: 20px 5%;
+  }
+  .auth-page .auth-visual-copy,
+  .auth-page .auth-visual::after {
+    display: none;
+  }
+  .auth-page .auth-card {
+    margin: 18px auto;
+    width: min(93%, 580px);
+    padding: 22px;
+  }
+}
+@media (max-width: 700px) {
+  .app-main :is(.workflow-page, .alumni-page, .student-page, .container) {
+    padding: 22px 16px 42px;
+  }
+  .app-main
+    :is(.workflow-page, .student-page, .alumni-page, .opportunities-page)
+    :is(input, textarea, select),
+  .auth-page .auth-card input {
+    font-size: 16px;
+  }
+  .app-main .opportunities-page .filters:not(.open) {
+    display: none;
+  }
+  .app-main .opportunities-page .filter-toggle {
+    display: inline-flex;
+  }
+  .hero .role-search input {
+    font-size: 16px;
+  }
+}

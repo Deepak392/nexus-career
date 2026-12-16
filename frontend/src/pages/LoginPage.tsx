@@ -51,27 +51,17 @@ export default function LoginPage() {
   return (
     <section className="auth-page">
       <aside className="auth-visual">
-        <div className="auth-visual-brand">
+        <Link to="/" className="auth-visual-brand">
           <span className="nexus-logo" aria-hidden="true" />
           <span>Nexus Career</span>
-        </div>
+        </Link>
         <div className="auth-visual-copy">
           <p className="auth-visual-eyebrow">THE CAMPUS CAREER NETWORK</p>
-          <h2>Your campus career network, connected.</h2>
-          <p>Discover opportunities, build professional connections and move from campus to career with a platform designed around your university community.</p>
-          <ul className="auth-visual-list">
-            <li><span>01</span> Find jobs and internships</li>
-            <li><span>02</span> Connect with verified alumni</li>
-            <li><span>03</span> Access university-reviewed opportunities</li>
-          </ul>
+          <h2>Welcome back to campus.</h2>
+          <p>Sign in to explore openings, manage applications and stay in touch with your university network.</p>
         </div>
-        <p className="auth-visual-foot">NEXUS CAREER · UNIVERSITY CAREER PLATFORM</p>
       </aside>
       <div className="auth-card">
-        <div className="auth-brand">
-          <span className="nexus-logo" aria-hidden="true" />
-          <span>Nexus Career</span>
-        </div>
 
         <h1>Welcome back</h1>
         <p className="auth-subtitle">

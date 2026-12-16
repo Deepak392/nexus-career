@@ -48,28 +48,18 @@ export default function ResetPasswordPage() {
   return (
     <section className="auth-page">
       <aside className="auth-visual">
-        <div className="auth-visual-brand">
+        <Link to="/" className="auth-visual-brand">
           <span className="nexus-logo" aria-hidden="true" />
           <span>Nexus Career</span>
-        </div>
+        </Link>
         <div className="auth-visual-copy">
           <p className="auth-visual-eyebrow">SECURE ACCOUNT ACCESS</p>
           <h2>A fresh start, with a secure password.</h2>
           <p>Choose a strong password that protects your profile and your access to the Nexus Career community.</p>
-          <ul className="auth-visual-list">
-            <li><span>01</span> Use a unique password</li>
-            <li><span>02</span> Avoid easily guessed information</li>
-            <li><span>03</span> Sign in with your new credentials</li>
-          </ul>
         </div>
-        <p className="auth-visual-foot">NEXUS CAREER · UNIVERSITY CAREER PLATFORM</p>
       </aside>
 
       <div className="auth-card auth-recovery-card">
-        <div className="auth-brand">
-          <span className="nexus-logo" aria-hidden="true" />
-          <span>Nexus Career</span>
-        </div>
 
         {success ? (
           <>

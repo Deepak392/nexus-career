@@ -1,3 +1,4 @@
+import { Moon, Sun } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
 
 export default function ThemeToggle() {
@@ -18,7 +19,7 @@ export default function ThemeToggle() {
         className="theme-toggle-icon"
         aria-hidden="true"
       >
-        ☾
+        {isDark ? <Sun size={18}/> : <Moon size={18}/>}
       </span>
 
       <span>Dark mode</span>

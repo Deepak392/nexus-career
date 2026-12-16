@@ -28,28 +28,18 @@ export default function ForgotPasswordPage() {
   return (
     <section className="auth-page">
       <aside className="auth-visual">
-        <div className="auth-visual-brand">
+        <Link to="/" className="auth-visual-brand">
           <span className="nexus-logo" aria-hidden="true" />
           <span>Nexus Career</span>
-        </div>
+        </Link>
         <div className="auth-visual-copy">
           <p className="auth-visual-eyebrow">ACCOUNT RECOVERY</p>
           <h2>Get back to your career network.</h2>
           <p>Reset your password securely and return to the opportunities, people and connections that move your career forward.</p>
-          <ul className="auth-visual-list">
-            <li><span>01</span> Verify through your registered email</li>
-            <li><span>02</span> Use a secure, time-limited link</li>
-            <li><span>03</span> Choose a new password</li>
-          </ul>
         </div>
-        <p className="auth-visual-foot">NEXUS CAREER · UNIVERSITY CAREER PLATFORM</p>
       </aside>
 
       <div className="auth-card auth-recovery-card">
-        <div className="auth-brand">
-          <span className="nexus-logo" aria-hidden="true" />
-          <span>Nexus Career</span>
-        </div>
         {submitted ? (
           <>
             <h1>Check your inbox</h1>
