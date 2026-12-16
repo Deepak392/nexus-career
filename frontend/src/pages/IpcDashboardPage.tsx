@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 
 import PageControls from "../components/PageControls";
 import { usePagedRequest } from "../hooks/usePagedRequest";
@@ -21,6 +22,10 @@ import {
 import "./WorkflowPages.css";
 
 export default function IpcDashboardPage() {
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash]);
   const companyQueue = usePagedRequest(getPendingCompanies);
   const opportunityQueue = usePagedRequest(getPendingOpportunities);
   const alumniQueue = usePagedRequest(getPendingAlumniVerifications);
@@ -98,7 +103,7 @@ export default function IpcDashboardPage() {
         <div className="workflow-stat"><span>Opportunities awaiting approval</span><strong>{opportunityQueue.data?.count ?? "?"}</strong></div>
       </div>
 
-      <section className="workflow-panel">
+      <section className="workflow-panel" id="companies">
         <div className="workflow-panel-heading">
           <div><h2>Company verification</h2><p>Review company details before recruiters can submit opportunities.</p></div>
         </div>
@@ -141,7 +146,7 @@ export default function IpcDashboardPage() {
         <PageControls label="Company verification pages" page={companyQueue.page} previous={Boolean(companyQueue.data?.previous)} next={Boolean(companyQueue.data?.next)} disabled={companyQueue.loading || busyKey !== ""} onChange={companyQueue.setPage} />
       </section>
 
-      <section className="workflow-panel">
+      <section className="workflow-panel" id="alumni">
         <div className="workflow-panel-heading">
           <div><h2>Alumni verification</h2><p>Review graduation evidence before alumni become visible in the student referral directory.</p></div>
           <span className="workflow-status pending">{alumniQueue.data?.count ?? "?"} PENDING</span>
@@ -193,7 +198,7 @@ export default function IpcDashboardPage() {
         <PageControls label="Alumni verification pages" page={alumniQueue.page} previous={Boolean(alumniQueue.data?.previous)} next={Boolean(alumniQueue.data?.next)} disabled={alumniQueue.loading || busyKey !== ""} onChange={alumniQueue.setPage} />
       </section>
 
-      <section className="workflow-panel">
+      <section className="workflow-panel" id="openings">
         <div className="workflow-panel-heading">
           <div><h2>Opportunity approval</h2><p>Only submissions from verified companies can be published.</p></div>
         </div>

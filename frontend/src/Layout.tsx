@@ -1,145 +1,191 @@
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-
+import {
+  ArrowUpRight,
+  Bell,
+  Bookmark,
+  BriefcaseBusiness,
+  Building2,
+  ClipboardCheck,
+  FileText,
+  GraduationCap,
+  LayoutGrid,
+  LogOut,
+  Menu,
+  Send,
+  Settings,
+  UserRound,
+  UsersRound,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { useAuth } from "./context/AuthContext";
 import ThemeToggle from "./components/ThemeToggle";
 import "./Layout.css";
 
-interface NavigationLink {
-  to: string;
-  label: string;
-  icon: string;
-  end?: boolean;
-}
-
-const homeLinks: NavigationLink[] = [
-  { to: "/", label: "Overview", icon: "⌂", end: true },
-  { to: "/opportunities", label: "Opportunities", icon: "◇" },
-];
-
-const navigationByRole: Record<string, NavigationLink[]> = {
+type Entry = [string, string, LucideIcon];
+const jobs: Entry = ["/opportunities", "Opportunities", BriefcaseBusiness];
+const notices: Entry = ["/notifications", "Notifications", Bell];
+const menus: Record<string, Entry[]> = {
   STUDENT: [
-    ...homeLinks,
-    { to: "/applications", label: "Applications", icon: "▤" },
-    { to: "/alumni/network", label: "Alumni network", icon: "◎" },
-    { to: "/referrals", label: "My referrals", icon: "↗" },
-    { to: "/notifications", label: "Notifications", icon: "◉" },
-    { to: "/profile", label: "My profile", icon: "◌" },
+    jobs,
+    ["/applications", "Applications", FileText],
+    ["/alumni/network", "Alumni network", UsersRound],
+    ["/referrals", "My referrals", Send],
+    notices,
+    ["/profile", "My profile", UserRound],
   ],
   ALUMNI: [
-    { to: "/", label: "Overview", icon: "⌂", end: true },
-    { to: "/alumni", label: "Alumni dashboard", icon: "▦" },
-    { to: "/alumni/profile", label: "Professional profile", icon: "◌" },
-    { to: "/alumni/referrals", label: "Referral requests", icon: "↗" },
-    { to: "/notifications", label: "Notifications", icon: "◉" },
+    ["/alumni", "Alumni dashboard", GraduationCap],
+    ["/alumni/referrals", "Referral requests", Send],
+    ["/alumni/profile", "Professional profile", UserRound],
+    notices,
   ],
   RECRUITER: [
-    { to: "/", label: "Overview", icon: "⌂", end: true },
-    { to: "/recruiter", label: "Recruiter workspace", icon: "▣", end: true },
-    { to: "/recruiter/applications", label: "Applicants", icon: "▤" },
-    { to: "/opportunities", label: "Browse opportunities", icon: "◇" },
+    ["/recruiter", "Recruiter workspace", Building2],
+    ["/recruiter/applications", "Applicants", UsersRound],
+    jobs,
   ],
-  IPC_ADMIN: [
-    { to: "/", label: "Overview", icon: "⌂", end: true },
-    { to: "/ipc", label: "Approval queues", icon: "✓" },
-    { to: "/opportunities", label: "Published opportunities", icon: "◇" },
-  ],
-  SYSTEM_ADMIN: [{ to: "/", label: "Overview", icon: "⌂", end: true }],
+  IPC_ADMIN: [["/ipc", "Approval queues", ClipboardCheck], jobs],
+  SYSTEM_ADMIN: [jobs],
+};
+const roleLabels: Record<string, string> = {
+  STUDENT: "Student",
+  RECRUITER: "Recruiter",
+  ALUMNI: "Alumni",
+  IPC_ADMIN: "Placement office",
+  SYSTEM_ADMIN: "System admin",
 };
 
-function areaLabel(pathname: string): string {
-  if (pathname.startsWith("/register")) return "Create account";
-  if (pathname.startsWith("/login")) return "Sign in";
-  if (pathname.startsWith("/opportunities")) return "Opportunities";
-  if (pathname.startsWith("/applications")) return "Applications";
-  if (pathname.startsWith("/alumni/network")) return "Alumni network";
-  if (pathname.startsWith("/alumni/referrals")) return "Referral requests";
-  if (pathname.startsWith("/alumni/profile")) return "Professional profile";
-  if (pathname.startsWith("/alumni")) return "Alumni dashboard";
-  if (pathname.startsWith("/referrals")) return "My referrals";
-  if (pathname.startsWith("/notifications")) return "Notifications";
-  if (pathname.startsWith("/profile")) return "Profile";
-  if (pathname.startsWith("/recruiter/applications")) return "Applicants";
-  if (pathname.startsWith("/recruiter")) return "Recruiter workspace";
-  if (pathname.startsWith("/ipc")) return "Approval queues";
-  if (pathname.startsWith("/saved")) return "Saved opportunities";
-  if (pathname.startsWith("/settings")) return "Settings";
-  if (pathname.startsWith("/verify-email")) return "Email verification";
-  return "Overview";
+function Brand() {
+  return (
+    <NavLink className="brand" to="/" aria-label="Nexus Career home">
+      <img src="/mark.svg" alt="" width="36" height="36" />
+      Nexus Career
+    </NavLink>
+  );
+}
+
+function Navigation() {
+  const { user, logout, isLoading } = useAuth();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const links: Entry[] = [
+    ["/", "Overview", LayoutGrid],
+    ...(user ? (menus[user.role] ?? [jobs]) : [jobs]),
+    ["/saved", "Saved opportunities", Bookmark],
+    ["/settings", "Settings", Settings],
+  ];
+  const current =
+    links.find(([to]) => to === pathname)?.[1] ??
+    (pathname.startsWith("/opportunities/") ? "Opportunity details" : "Workspace");
+  const signOut = async () => {
+    await logout();
+    navigate("/login", { replace: true });
+  };
+  return (
+    <header
+      className={user ? "member-bar" : "guest-bar"}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setOpen(false);
+      }}
+    >
+      <div className="bar-inner">
+        <Brand />
+        {user && <span className="area">{current}</span>}
+        <div className="tools">
+          <ThemeToggle />
+          {user ? (
+            <>
+              {links.includes(notices) && (
+                <NavLink className="tool" to="/notifications" aria-label="Notifications">
+                  <Bell size={19} />
+                </NavLink>
+              )}
+              <NavLink className="identity" to="/settings" aria-label="Account settings">
+                <span>{user.username.slice(0, 2).toUpperCase()}</span>
+                <div>
+                  {user.username}
+                  <small>{roleLabels[user.role]}</small>
+                </div>
+              </NavLink>
+              <button
+                type="button"
+                className="tool"
+                title="Sign out"
+                aria-label="Sign out"
+                onClick={() => void signOut()}
+              >
+                <LogOut size={18} />
+              </button>
+            </>
+          ) : (
+            !isLoading && (
+              <>
+                <NavLink className="login-link" to="/login">
+                  Sign in
+                </NavLink>
+                <NavLink className="primary join" to="/register">
+                  Get started <ArrowUpRight size={17} />
+                </NavLink>
+              </>
+            )
+          )}
+          <button
+            className="tool nav-trigger"
+            type="button"
+            aria-controls="workspace-nav"
+            aria-expanded={open}
+            aria-label={open ? "Close navigation" : "Open navigation"}
+            onClick={() => setOpen(!open)}
+          >
+            {open ? <X size={21} /> : <Menu size={21} />}
+          </button>
+        </div>
+        <nav
+          id="workspace-nav"
+          className={open ? "nav-links expanded" : "nav-links"}
+          aria-label="Main navigation"
+          aria-busy={isLoading}
+        >
+          {user && <small>{roleLabels[user.role]} workspace</small>}
+          {links.map(([to, label, Icon]) => (
+            <NavLink key={to} to={to} end={to !== "/opportunities"} onClick={() => setOpen(false)}>
+              <Icon size={18} />
+              {label}
+            </NavLink>
+          ))}
+          {!user && (
+            <NavLink className="mobile-register" to="/register">
+              Create account
+            </NavLink>
+          )}
+        </nav>
+      </div>
+    </header>
+  );
 }
 
 export default function Layout() {
-  const { user, isLoading, logout } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const isAuthPage = location.pathname.startsWith("/login") || location.pathname.startsWith("/register");
-
-  async function handleSignOut() {
-    await logout();
-    navigate("/login", { replace: true });
-  }
-
-  const initials = user ? user.username.slice(0, 2).toUpperCase() : "GC";
-  const links = [
-    ...(user ? navigationByRole[user.role] ?? homeLinks : homeLinks),
-    { to: "/saved", label: "Saved opportunities", icon: "☆" },
-    { to: "/settings", label: "Settings", icon: "⚙" },
-  ];
-
-  return (
-    <div className={isAuthPage ? "app-shell auth-shell" : "app-shell"}>
-      {!isAuthPage && (
-        <aside className="sidebar">
-          <NavLink to="/" className="sidebar-brand" aria-label="Nexus Career home">
-            <span className="nexus-logo sidebar-brand-mark" aria-hidden="true" />
-            <span className="sidebar-brand-name">Nexus <strong>Career</strong></span>
-          </NavLink>
-
-          <div className="sidebar-section-label">WORKSPACE</div>
-          <nav className="sidebar-nav" aria-label="Main navigation" aria-busy={isLoading}>
-            {isLoading ? (
-              <span className="sidebar-loading">Loading navigation...</span>
-            ) : (
-              links.map((link) => (
-                <NavLink key={link.to} to={link.to} end={link.end} className="sidebar-link">
-                  <span className="sidebar-icon" aria-hidden="true">{link.icon}</span>
-                  <span>{link.label}</span>
-                </NavLink>
-              ))
-            )}
-          </nav>
-
-          <div className="sidebar-spacer" />
-          <ThemeToggle />
-          <div className="sidebar-profile">
-            <div className="avatar">{initials}</div>
-            <div className="sidebar-profile-copy">
-              <p className="profile-name">{isLoading ? "Loading..." : user?.username ?? "Guest user"}</p>
-              <p className="sidebar-role">{isLoading ? "Checking access" : user?.role.replaceAll("_", " ") ?? "Public access"}</p>
-            </div>
-            {user ? (
-              <button className="profile-btn" type="button" onClick={() => void handleSignOut()} aria-label="Sign out" title="Sign out">↗</button>
-            ) : !isLoading ? (
-              <NavLink className="profile-btn" to="/login" aria-label="Sign in" title="Sign in">↗</NavLink>
-            ) : null}
-          </div>
-        </aside>
-      )}
-
-      <main className="app-main">
-        {!isAuthPage && (
-          <header className="workspace-topbar">
-            <div>
-              <p className="workspace-breadcrumb">NEXUS CAREER <span>/</span> WORKSPACE</p>
-              <h2>{areaLabel(location.pathname)}</h2>
-            </div>
-            <div className="workspace-topbar-right">
-              {user && <span className="workspace-access">{user.role.replaceAll("_", " ")}</span>}
-              <span className="workspace-topbar-avatar">{initials}</span>
-            </div>
-          </header>
-        )}
+  const { user } = useAuth();
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (!window.location.hash) window.scrollTo(0, 0);
+  }, [pathname]);
+  const auth = /^\/(login|register|forgot-password|reset-password)(\/|$)/.test(pathname);
+  if (auth)
+    return (
+      <div className="auth-shell">
         <Outlet />
-      </main>
+      </div>
+    );
+  return (
+    <div className={user ? "member-shell" : "guest-shell"}>
+      <Navigation key={pathname} />
+      <div className="app-main">
+        <Outlet />
+      </div>
     </div>
   );
 }

@@ -36,7 +36,7 @@
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  background: #000 url("/nexus-career-logo.webp") 47% 47% / 270% auto no-repeat;
+  background: url("/mark.svg") center/cover no-repeat;
 }
 
 :root[data-theme="dark"] {
