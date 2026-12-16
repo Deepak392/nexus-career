@@ -159,6 +159,10 @@ class EligibilityAndApplicationAPITests(APITestCase):
         self.client.force_authenticate(user=self.recruiter)
         response = self.client.get(reverse("recruiter-application-list"))
         self.assertEqual(response.data["results"][0]["id"], application_id)
+        applicant = response.data["results"][0]
+        self.assertEqual(applicant["student_name"], self.student.get_full_name())
+        self.assertTrue(applicant["has_resume"])
+        self.assertCountEqual(applicant["allowed_statuses"], ["UNDER_REVIEW", "REJECTED"])
         download = self.client.get(resume_url, headers={"accept": "application/pdf"})
         self.assertEqual(download.status_code, status.HTTP_200_OK)
         self.assertEqual(download.headers["Cache-Control"], "private, no-store")
@@ -172,6 +176,7 @@ class EligibilityAndApplicationAPITests(APITestCase):
         self.assertEqual(invalid.status_code, status.HTTP_400_BAD_REQUEST)
         reviewed = self.client.post(review_url, {"status": "UNDER_REVIEW", "note": "We are reviewing your resume."})
         self.assertEqual(reviewed.status_code, status.HTTP_200_OK)
+        self.assertCountEqual(reviewed.data["allowed_statuses"], ["SHORTLISTED", "REJECTED"])
         self.assertEqual(reviewed.data["status_history"][-1]["status"], "UNDER_REVIEW")
         self.assertTrue(Notification.objects.filter(
             recipient=self.student, application_id=application_id,

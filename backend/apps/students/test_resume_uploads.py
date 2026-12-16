@@ -52,6 +52,23 @@ class StudentResumeUploadTests(APITestCase):
         profile = self.student.student_profile
         self.assertTrue(profile.resume.name.startswith("private/student-resumes/"))
 
+    def test_replacement_reports_saved_resume_and_removes_only_previous_file(self):
+        def pdf(label):
+            return SimpleUploadedFile("resume.pdf", b"%PDF-1.7\n" + label, "application/pdf")
+
+        self.client.post(self.url, {**self.profile_data, "resume": pdf(b"old")}, format="multipart")
+        profile = self.student.student_profile
+        old_name = profile.resume.name
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.patch(self.url, {"resume": pdf(b"new")}, format="multipart")
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            self.assertTrue(response.data["has_resume"])
+            self.assertTrue(profile.resume.storage.exists(old_name))
+        profile.refresh_from_db()
+        self.assertFalse(profile.resume.storage.exists(old_name))
+        self.assertTrue(profile.resume.storage.exists(profile.resume.name))
+        self.assertTrue(self.client.get(self.url).data["has_resume"])
+
     def test_upload_rejects_file_without_pdf_signature(self):
         upload = SimpleUploadedFile(
             "resume.pdf",

@@ -95,9 +95,9 @@ export default function RecruiterApplicationsPage() {
               <h2>{item.student_name || item.student_username}</h2>
               <p>{item.opportunity_title} · {statusLabel(item.status)}</p>
               <p>Submitted {new Date(item.submitted_at).toLocaleString()}</p>
-              <button className="workflow-button secondary" type="button" disabled={busy} onClick={() => void download(item.id)}>Download submitted resume</button>
+              <button className="workflow-button secondary" type="button" disabled={busy || !item.has_resume} onClick={() => void download(item.id)}>Download submitted resume</button>
             </div>
-            {item.allowed_statuses.length > 0 && <ApplicationReviewForm item={item} disabled={busy} onReview={(id, status, note) => void review(id, status, note)} />}
+            {item.allowed_statuses?.length > 0 && <ApplicationReviewForm item={item} disabled={busy} onReview={(id, status, note) => void review(id, status, note)} />}
           </article>
         ))}
       </div>

@@ -158,6 +158,7 @@ export function rejectOpportunity(
 export interface RecruiterApplication extends StudentApplication {
   student_name: string;
   student_username: string;
+  has_resume: boolean;
   allowed_statuses: string[];
 }
 
