@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework import generics, mixins, permissions
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from api.core.throttles import UploadThrottle
 from apps.accounts.models import User
 from .models import StudentProfile
 from .serializers import StudentProfileSerializer
@@ -17,6 +18,7 @@ class StudentProfileView(
     generics.GenericAPIView,
 ):
     serializer_class = StudentProfileSerializer
+    throttle_classes = [UploadThrottle]
     permission_classes = [permissions.IsAuthenticated]
 
     def check_student_role(self):

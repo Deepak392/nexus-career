@@ -9,7 +9,7 @@ from rest_framework.response import Response
 
 from api.core.files import PRIVATE_PDF_RENDERERS, private_pdf_download
 from api.core.permissions import IsRecruiter
-from apps.recruiters.models import Company
+from apps.recruiters.models import Company, WorkflowAuditEvent
 
 from .models import Application
 from .serializers import ApplicationReviewSerializer, RecruiterApplicationSerializer
@@ -35,7 +35,9 @@ class RecruiterApplicationViewSet(mixins.ListModelMixin, viewsets.GenericViewSet
     @action(detail=True, methods=["get"], renderer_classes=PRIVATE_PDF_RENDERERS)
     def resume(self, request, pk=None):
         application = self.get_object()
-        return private_pdf_download(application.resume, "application-resume.pdf")
+        return private_pdf_download(
+            request, application.resume, "application-resume.pdf", WorkflowAuditEvent.ObjectType.APPLICATION,
+        )
 
     @extend_schema(responses=RecruiterApplicationSerializer)
     @action(detail=True, methods=["post"], serializer_class=ApplicationReviewSerializer)

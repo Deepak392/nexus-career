@@ -56,7 +56,7 @@ The team decided to host on Vercel (free Hobby plan). Vercel builds from GitHub 
 
 ### Hosted environment variables
 
-Set backend `MAX_UPLOAD_MB` and frontend `VITE_MAX_UPLOAD_MB` to the same positive integer (default 5). Use 4 for a 4.5 MB request limit to leave room for multipart data. For preview origins, prefer an explicit allowlist. Optional `CORS_ALLOWED_ORIGIN_REGEXES` accepts space-separated patterns anchored to the team's frontend project.
+Set backend `MAX_UPLOAD_MB` and frontend `VITE_MAX_UPLOAD_MB` to the same positive integer (default 4, or 4,194,304 bytes). Keep 4 on Vercel to leave room for multipart data. For preview origins, prefer an explicit allowlist. Optional `CORS_ALLOWED_ORIGIN_REGEXES` accepts space-separated patterns anchored to the team's frontend project.
 
 Set these in the Vercel dashboard. Never commit them.
 
@@ -82,6 +82,22 @@ Set these in the Vercel dashboard. Never commit them.
 | `EMAIL_USE_TLS` | Backend | `true` |
 | `DEFAULT_FROM_EMAIL` | Backend | The sender address shown on password reset emails |
 
+#### SMTP setup and delivery check (#76)
+
+1. Verify a sender with the mail provider and obtain a dedicated SMTP login. Use a sandbox sender for staging and restrict delivery to approved test inboxes.
+2. In each backend project's Vercel environment settings, enter the provider host, port, username, password, TLS flag and verified sender from the table. Store the password as a secret. Keep these values out of frontend builds and untrusted PR previews.
+3. With debug off, leave `EMAIL_BACKEND` unset to select Django SMTP, or set it to `django.core.mail.backends.smtp.EmailBackend`. Use port 587 with STARTTLS. Set `FRONTEND_BASE_URL` to the corresponding site.
+4. Run `python manage.py check --deploy` in the configured backend environment. Warning `accounts.W001` lists missing or unsuitable settings without showing their values. This check sends no mail.
+5. Redeploy the backend. Request a password reset for an approved test account, confirm inbox delivery and check the reset link points to that environment. The generic reset response alone cannot confirm delivery. Never paste reset links or credentials into an issue.
+
+#### Request limits and private downloads
+
+Apply `python manage.py migrate` to the target PostgreSQL database before routing traffic to the new login and upload views. The accounts migration creates shared counters. The recruiters migration adds workflow audit choices.
+
+The JWT login endpoint allows five failed attempts per client address per minute. Successful requests release their slot. Only Vercel deployments use the [Vercel client address header](https://vercel.com/docs/headers/request-headers#x-vercel-forwarded-for). Other deployments use the direct peer address. Multipart writes to the student profile, referral requests and graduation proofs share ten attempts per authenticated user per minute. A blocked request returns HTTP 429 and `Retry-After`.
+
+The API records each authorized private document GET as `DOCUMENT_DOWNLOADED` before streaming. The event stores the actor, timestamp, record type and ID, field name and a SHA-256 digest of the storage name. It records the start of delivery, not confirmation that a client saved the whole file.
+
 #### Hosted login troubleshooting
 
 Find the Django project in the Vercel dashboard by checking for the `backend` root directory. Open its deployment URL with `/api/v1/health/` appended. A working API returns JSON with `status` set to `ok`. If the dashboard only has the project with the `frontend` root directory, deploy the Django API before configuring sign-in.
@@ -94,7 +110,7 @@ In the frontend project, enable access to System Environment Variables and set `
 2. Give the staging API a fresh PostgreSQL database, a private bucket, its own Django secret, and an SMTP sender configured to deliver only to approved test addresses. Use the staging API origin in `VITE_API_BASE_URL` and the staging frontend origin in `CORS_ALLOWED_ORIGINS` and `FRONTEND_BASE_URL`.
 3. Apply migrations using the staging database connection. Create synthetic accounts through the app or an authorized staging administrator. The local `seed_demo` command is reserved for local debug databases.
 4. Set `BACKEND_URL` and `FRONTEND_URL` to the staging HTTPS origins and run `bash scripts/verify-hosted-availability.sh --staging`. This checks the public routes, a database-backed API route, and the cross-origin request required for authenticated browser actions.
-5. In a browser, confirm a synthetic student's signup email and password reset email. Upload a synthetic PDF, submit an application, and download the PDF as an authorized recruiter. Verify that a recruiter from another company cannot open it. Start with a PDF under 4 MB and check the supported limit in that deployment before publishing an upload limit. Vercel documents function body limits and a separate beta for larger inbound requests. [Vercel Functions limits](https://vercel.com/docs/functions/limitations) · [Larger request bodies beta](https://vercel.com/changelog/vercel-functions-now-support-request-bodies-up-to-20mib)
+5. In a browser, confirm a synthetic student's signup email and password reset email. Upload a synthetic PDF, submit an application, and download the PDF as an authorized recruiter. Verify that a recruiter from another company cannot open it. Upload a synthetic PDF of exactly 4,194,304 bytes, then verify that a file one byte larger gets a validation error. Vercel documents function body limits and a separate beta for larger inbound requests. [Vercel Functions limits](https://vercel.com/docs/functions/limitations) · [Larger request bodies beta](https://vercel.com/changelog/vercel-functions-now-support-request-bodies-up-to-20mib)
 
 ### Migrations on the hosted database
 

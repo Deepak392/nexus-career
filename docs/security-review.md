@@ -6,7 +6,7 @@ Review date: 25 November 2026. Updated: 9 December 2026 (finding 3 fixed, findin
 
 | Check | Result | Evidence |
 |---|---|---|
-| Upload validation (PDF only, 5 MB) | Pass (basic) | `validate_pdf_resume` checks size, `.pdf` extension, declared content type and the `%PDF-` signature |
+| Upload validation (PDF only, 4 MB default) | Pass (basic) | `validate_pdf_resume` checks size, `.pdf` extension, declared content type and the `%PDF-` signature |
 | Validator used on every upload path | Pass | Student profile, referral request and graduation proof use it. Applications copy the student's stored resume. |
 | Generated file names | Pass | Files are stored as `private/.../<random id>.pdf`, never under the client's name |
 | No public URL for files | Pass | `MEDIA_ROOT` is `private_media`, and `urls.py` has no media route |
@@ -26,15 +26,15 @@ Review date: 25 November 2026. Updated: 9 December 2026 (finding 3 fixed, findin
 
 | # | Severity | Finding | Acceptance criteria | Suggested owner |
 |---|---|---|---|---|
-| 1 | High | Vercel rejects request bodies above 4.5 MB by default, below the 5 MB resume limit | A resume at the maximum allowed size uploads successfully on the hosted site | Backend and hosting |
-| 2 | Medium | Login and upload endpoints have no rate limit. Confirmed by code reading on 9 December: only the two password reset views use `ScopedRateThrottle` (`accounts/views.py`). SRS 4.4 asks for rate limits. | Repeated failed logins and rapid uploads return HTTP 429, with a test | Backend |
+| 1 | Hosted test pending | The validator, Compose settings and frontend now default to 4 MB. | Local multipart tests accept 4,194,304 bytes and reject one byte more. Repeat with a staging student. | Backend and hosting |
+| 2 | Implemented | JWT login failures and multipart writes use shared PostgreSQL counters. | Tests verify HTTP 429, retry timing, user isolation and expiry. | Backend |
 | 3 | Fixed (was Medium) | HTTPS and cookie settings were missing. They are now in `settings.py`: proxy SSL header, secure session and CSRF cookies, HSTS, and nosniff. | With debug off, cookies are marked secure and HTTPS headers are sent. Met by the settings. | Backend |
-| 4 | Medium | The email variables are now listed in `docs/environments.md`. Still open: no mail provider is chosen and the variables are not set on the hosted site. With debug off and no `EMAIL_HOST`, password reset emails fail silently. | A mail provider is chosen, the variables are set on the hosted site, and a reset email arrives | DevOps and hosting |
+| 4 | Hosting pending | Deployment check accounts.W001 reports incomplete SMTP configuration. | Configure the provider and verify password reset delivery to a test inbox. | DevOps and hosting |
 | 5 | Low | The PDF check relies on a header and client-declared type. No malware scan. | Optional: a PDF library confirms the structure once parsing exists | Backend |
 | 6 | Low | Alumni keep access to a referral resume after declining it or losing verified status. Is this intended? | The team decides, and the behaviour is documented and tested | Product, then backend |
 | 7 | To check | No endpoint was found that lets recruiters view applications or applicant resumes (BR-09, UC-04) | When built, a recruiter cannot reach another company's applicant, covered by tests | Backend |
 | 8 | Low | Alumni views check roles inline, while other modules use permission classes | Alumni views use the shared permission classes | Backend |
-| 9 | Low | Nothing records who downloaded a graduation proof or a resume (SRS NFR-SEC-09) | Each download writes an audit entry with the user, the file and the time (never the file contents) | Backend |
+| 9 | Implemented | Private PDF downloads create workflow audit events. | Tests verify the user, record, file reference and timestamp without logging document data. | Backend |
 | 10 | High | `scripts/deploy-hosted.sh` runs `seed_demo` after `migrate` in both modes. In cloud mode (`HOSTED_PGHOST` set) this writes demo data to the hosted database. | The hosted database gets only `migrate`. `seed_demo` is removed from the cloud path or runs only when asked for explicitly. | DevOps, with Manoj and Deepak |
 
 ## Requirements for resume parsing (not built yet)

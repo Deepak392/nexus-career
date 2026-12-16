@@ -1,6 +1,7 @@
 # Security review: private-file access tests (SRS NFR-SEC-07, NFR-SEC-08, NFR-PRV-03).
 # Uses fake accounts and fake PDFs only, in a temporary media folder.
 
+from hashlib import sha256
 import shutil
 import tempfile
 
@@ -11,6 +12,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from apps.recruiters.models import WorkflowAuditEvent
 from apps.alumni.models import AlumniProfile, ReferralRequest
 
 User = get_user_model()
@@ -86,6 +88,29 @@ class PrivateFileAccessTests(APITestCase):
                 self.client.force_authenticate(user=user)
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, expected)
+
+        self.assertFalse(WorkflowAuditEvent.objects.filter(action="DOCUMENT_DOWNLOADED").exists())
+
+    def test_downloads_record_only_metadata_for_each_get(self):
+        for user, url, field, kind in [
+            (self.student, self.resume_url, self.referral.resume, "REFERRAL"),
+            (self.ipc_admin, self.proof_url, self.alumni_profile.graduation_proof, "ALUMNI"),
+        ]:
+            self.client.force_authenticate(user=user)
+            self.client.head(url)
+            for _ in range(2):
+                self.assertEqual(self.read_file(self.client.get(url)), PDF_BYTES)
+            events = WorkflowAuditEvent.objects.filter(
+                actor=user, object_type=kind, object_id=field.instance.pk,
+                action="DOCUMENT_DOWNLOADED",
+            )
+            self.assertEqual(events.count(), 2)
+            for event in events:
+                self.assertIsNotNone(event.created_at)
+                self.assertEqual(event.details, {
+                    "field": field.field.name,
+                    "file_reference": sha256(field.name.encode()).hexdigest(),
+                })
 
     # Referral resume ---------------------------------------------------
 

@@ -84,6 +84,7 @@ class WorkflowAuditEvent(models.Model):
         USER = "USER", "User"
         ALUMNI = "ALUMNI", "Alumni"
         APPLICATION = "APPLICATION", "Application"
+        REFERRAL = "REFERRAL", "Referral"
 
     class Action(models.TextChoices):
         COMPANY_CREATED = "COMPANY_CREATED", "Company created"
@@ -105,6 +106,7 @@ class WorkflowAuditEvent(models.Model):
         ALUMNI_VERIFIED = "ALUMNI_VERIFIED", "Alumni verified"
         ALUMNI_REJECTED = "ALUMNI_REJECTED", "Alumni rejected"
         APPLICATION_STATUS_CHANGED = "APPLICATION_STATUS_CHANGED", "Application status changed"
+        DOCUMENT_DOWNLOADED = "DOCUMENT_DOWNLOADED", "Private document downloaded"
 
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,

@@ -6,7 +6,7 @@ This implementation covers the student eligibility and application workflows in 
 
 Students manage academic information at /profile. A profile stores department, degree programme, expected graduation year, optional CGPA, skills and preferences.
 
-Resume uploads accept PDF files up to 5 MB. The backend validates the extension, declared MIME type and PDF signature. Uploads receive generated storage names and are saved beneath the private media root. The application does not expose a public media URL. The profile API returns only a has_resume indicator; the raw resume file is never returned in the profile response.
+Resume uploads accept PDF files up to 4 MB. The backend validates the extension, declared MIME type and PDF signature. Uploads receive generated storage names and are saved beneath the private media root. The application does not expose a public media URL. The profile API returns only a has_resume indicator; the raw resume file is never returned in the profile response.
 
 Replacing or removing a profile resume preserves the private resume copy already attached to an application.
 

@@ -1,7 +1,8 @@
 from django.urls import include, path
 from api.v1.health import HealthView
 
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework_simplejwt.views import TokenRefreshView
+from api.core.throttles import LoginView
 
 from apps.accounts.views import (
     LogoutView,
@@ -22,7 +23,7 @@ urlpatterns = [
     path("auth/register/", RegisterView.as_view(), name="account-register"),
     path("auth/verify-email/", StudentEmailConfirmView.as_view(), name="student-email-confirm"),
     path("auth/verify-email/resend/", StudentEmailResendView.as_view(), name="student-email-resend"),
-    path("auth/login/", TokenObtainPairView.as_view(), name="token-obtain-pair"),
+    path("auth/login/", LoginView.as_view(), name="token-obtain-pair"),
     path("auth/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
     path(
         "auth/password-reset/",

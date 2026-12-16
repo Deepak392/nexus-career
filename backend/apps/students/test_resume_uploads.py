@@ -82,10 +82,23 @@ class StudentResumeUploadTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("4 MB", str(response.data["resume"]))
 
-    def test_upload_rejects_file_larger_than_five_megabytes(self):
+    @override_settings(MAX_UPLOAD_MB=4)
+    def test_exact_limit_is_accepted(self):
+        upload = SimpleUploadedFile(
+            "resume.pdf", b"%PDF-" + b"x" * (4 * 1024 * 1024 - 5),
+            content_type="application/pdf",
+        )
+        response = self.client.post(
+            self.url, {**self.profile_data, "resume": upload}, format="multipart",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(self.student.student_profile.resume.size, 4194304)
+
+    @override_settings(MAX_UPLOAD_MB=4)
+    def test_one_byte_over_limit_is_rejected(self):
         upload = SimpleUploadedFile(
             "resume.pdf",
-            b"%PDF-" + (b"x" * (5 * 1024 * 1024)),
+            b"%PDF-" + (b"x" * (4 * 1024 * 1024 - 4)),
             content_type="application/pdf",
         )
         response = self.client.post(
