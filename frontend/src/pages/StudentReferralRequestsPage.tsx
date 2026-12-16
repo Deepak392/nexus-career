@@ -87,7 +87,7 @@ export default function StudentReferralRequestsPage() {
                 </header>
                 <div className="alumni-request-meta">
                   <div><span>Submitted</span><strong>{formatDate(item.created_at)}</strong></div>
-                  <div><span>Opportunity</span><a href={item.opportunity_url} target="_blank" rel="noreferrer">Open target link ↗</a></div>
+                  <div><span>Opportunity</span>{item.opportunity_url ? <a href={item.opportunity_url} target="_blank" rel="noreferrer">Open target link ↗</a> : (item.opportunity_title ?? "Platform opportunity")}</div>
                 </div>
                 <section className="alumni-request-note"><span>Your message</span><p>{item.note}</p></section>
                 {needsResponse && (

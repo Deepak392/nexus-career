@@ -139,7 +139,7 @@ export default function AlumniDashboardPage() {
                 {requests.slice(0, 5).map((item) => (
                   <tr key={item.id}>
                     <td><strong>{item.student_name}</strong><small>{item.student_department || "Department not provided"}</small></td>
-                    <td><a href={item.opportunity_url} target="_blank" rel="noreferrer">View opportunity</a></td>
+                    <td>{item.opportunity_url ? <a href={item.opportunity_url} target="_blank" rel="noreferrer">View opportunity</a> : (item.opportunity_title ?? "Platform opportunity")}</td>
                     <td>{formatDate(item.created_at)}</td>
                     <td><span className={`alumni-status ${item.status.toLowerCase()}`}>{statusLabel(item.status)}</span></td>
                   </tr>

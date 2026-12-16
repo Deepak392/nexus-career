@@ -130,7 +130,7 @@ export default function AlumniReferralsPage() {
               </header>
               <div className="alumni-request-meta">
                 <div><span>Received</span><strong>{formatDate(item.created_at)}</strong></div>
-                <div><span>Target opportunity</span><a href={item.opportunity_url} target="_blank" rel="noreferrer">Open link ↗</a></div>
+                <div><span>Target opportunity</span>{item.opportunity_url ? <a href={item.opportunity_url} target="_blank" rel="noreferrer">Open link ↗</a> : (item.opportunity_title ?? "Platform opportunity")}</div>
                 <div><span>Resume</span><button className="alumni-inline-action" type="button" disabled={!item.has_resume || downloading === item.id} onClick={() => void handleDownload(item)}>{downloading === item.id ? "Downloading…" : "Download PDF ↓"}</button></div>
               </div>
               <section className="alumni-request-note"><span>Student's note</span><p>{item.note}</p></section>

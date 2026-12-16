@@ -17,6 +17,7 @@ export interface AlumniProfile {
   current_company: string;
   designation: string;
   industry: string;
+  linkedin_url: string;
   is_open_to_referrals: boolean;
   verification_status: "PENDING" | "VERIFIED" | "REJECTED";
   verification_rejection_reason: string;
@@ -35,6 +36,7 @@ export interface AlumniSearchResult {
   current_company: string;
   designation: string;
   industry: string;
+  linkedin_url: string;
   is_open_to_referrals: boolean;
 }
 
@@ -57,7 +59,9 @@ export interface ReferralRequest {
   alumni_name: string;
   alumni_company: string;
   alumni_designation: string;
-  opportunity_url: string;
+  opportunity_url: string | null;
+  opportunity_id: number | null;
+  opportunity_title: string | null;
   note: string;
   has_resume: boolean;
   status: ReferralStatus;
@@ -89,7 +93,19 @@ export async function getAlumniProfile(): Promise<AlumniProfile> {
 }
 
 export async function updateAlumniProfile(
-  data: Partial<Pick<AlumniProfile, "department" | "degree_programme" | "graduation_year" | "current_company" | "designation" | "industry" | "is_open_to_referrals">>
+  data: Partial<
+    Pick<
+      AlumniProfile,
+      | "department"
+      | "degree_programme"
+      | "graduation_year"
+      | "current_company"
+      | "designation"
+      | "industry"
+      | "linkedin_url"
+      | "is_open_to_referrals"
+    >
+  >
 ): Promise<AlumniProfile> {
   return authenticatedRequest<AlumniProfile>("/alumni/profile/", {
     method: "PATCH",
@@ -127,6 +143,7 @@ export async function createReferralRequest(
   data.set("opportunity_url", opportunityUrl);
   data.set("resume", resume);
   data.set("note", note);
+
   return authenticatedRequest<ReferralRequest>("/alumni/referral-requests/", {
     method: "POST",
     body: data,
@@ -151,10 +168,10 @@ export async function downloadReferralResume(id: number): Promise<Blob> {
   return authenticatedBlobRequest(`/alumni/referral-requests/${id}/resume/`);
 }
 
-
 export async function uploadGraduationProof(file: File): Promise<AlumniProfile> {
   const data = new FormData();
   data.set("graduation_proof", file);
+
   return authenticatedRequest<AlumniProfile>("/alumni/graduation-proof/", {
     method: "POST",
     body: data,
@@ -176,7 +193,10 @@ export async function verifyAlumniProfile(id: number): Promise<AlumniProfile> {
   });
 }
 
-export async function rejectAlumniProfile(id: number, reason: string): Promise<AlumniProfile> {
+export async function rejectAlumniProfile(
+  id: number,
+  reason: string
+): Promise<AlumniProfile> {
   return authenticatedRequest<AlumniProfile>(`/alumni/ipc/${id}/reject/`, {
     method: "POST",
     body: JSON.stringify({ reason }),

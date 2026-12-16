@@ -1,7 +1,11 @@
+
+from urllib.parse import urlparse
+
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
 from apps.students.validators import validate_pdf_resume
+from apps.opportunities.models import Opportunity
 
 from .models import AlumniProfile, ReferralRequest, ReferralRequestHistory
 
@@ -27,6 +31,7 @@ class AlumniProfileSerializer(serializers.ModelSerializer):
             "current_company",
             "designation",
             "industry",
+            "linkedin_url",
             "is_open_to_referrals",
             "verification_status",
             "verification_rejection_reason",
@@ -61,6 +66,26 @@ class AlumniProfileSerializer(serializers.ModelSerializer):
             )
         return value
 
+    def validate_linkedin_url(self, value):
+        if not value:
+            return value
+
+        parsed = urlparse(value)
+        hostname = (parsed.hostname or "").lower()
+
+        if (
+            parsed.scheme != "https"
+            or not (
+                hostname == "linkedin.com"
+                or hostname.endswith(".linkedin.com")
+            )
+        ):
+            raise serializers.ValidationError(
+                "Enter a valid HTTPS LinkedIn profile URL."
+            )
+
+        return value
+
 
 class AlumniSearchSerializer(serializers.ModelSerializer):
     full_name = serializers.SerializerMethodField()
@@ -76,6 +101,7 @@ class AlumniSearchSerializer(serializers.ModelSerializer):
             "current_company",
             "designation",
             "industry",
+            "linkedin_url",
             "is_open_to_referrals",
         ]
 
@@ -120,6 +146,16 @@ class ReferralRequestSerializer(serializers.ModelSerializer):
         source="alumni_profile.designation",
         read_only=True,
     )
+    opportunity_id = serializers.IntegerField(
+        source="opportunity.id",
+        read_only=True,
+        allow_null=True,
+    )
+    opportunity_title = serializers.CharField(
+        source="opportunity.title",
+        read_only=True,
+        allow_null=True,
+    )
     has_resume = serializers.SerializerMethodField()
     history = ReferralRequestHistorySerializer(many=True, read_only=True)
 
@@ -135,6 +171,8 @@ class ReferralRequestSerializer(serializers.ModelSerializer):
             "alumni_company",
             "alumni_designation",
             "opportunity_url",
+            "opportunity_id",
+            "opportunity_title",
             "note",
             "has_resume",
             "status",
@@ -165,7 +203,16 @@ class ReferralRequestSerializer(serializers.ModelSerializer):
 
 class ReferralRequestCreateSerializer(serializers.Serializer):
     alumni_profile_id = serializers.IntegerField(min_value=1)
-    opportunity_url = serializers.URLField(max_length=500)
+
+    opportunity = serializers.PrimaryKeyRelatedField(
+        queryset=Opportunity.objects.all(),
+        required=False,
+    )
+    opportunity_url = serializers.URLField(
+        max_length=500,
+        required=False,
+    )
+
     resume = serializers.FileField(
         allow_empty_file=False,
         validators=[validate_pdf_resume],
@@ -178,12 +225,32 @@ class ReferralRequestCreateSerializer(serializers.Serializer):
             verification_status=AlumniProfile.VerificationStatus.VERIFIED,
             is_open_to_referrals=True,
         ).first()
+
         if profile is None:
             raise serializers.ValidationError(
                 "This alumni profile is unavailable for referral requests."
             )
+
         self.context["alumni_profile"] = profile
         return value
+
+    def validate_opportunity(self, value):
+        if not value.is_open:
+            raise serializers.ValidationError(
+                "This opportunity is not currently open."
+            )
+        return value
+
+    def validate(self, attrs):
+        has_opportunity = "opportunity" in attrs
+        has_url = "opportunity_url" in attrs
+
+        if has_opportunity == has_url:
+            raise serializers.ValidationError(
+                "Provide exactly one of opportunity or opportunity_url."
+            )
+
+        return attrs
 
     def validate_note(self, value):
         if len(value.strip()) < 10:
@@ -227,7 +294,6 @@ class AlumniVerificationActionSerializer(serializers.Serializer):
         if self.context.get("reject") and len(attrs.get("reason", "")) < 10:
             raise serializers.ValidationError({"reason": "Provide at least 10 characters explaining the rejection."})
         return attrs
-
 
 
 class AlumniEngagementMetricsSerializer(serializers.Serializer):

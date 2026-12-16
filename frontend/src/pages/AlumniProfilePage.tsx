@@ -18,6 +18,7 @@ interface ProfileForm {
   current_company: string;
   designation: string;
   industry: string;
+  linkedin_url: string;
   is_open_to_referrals: boolean;
 }
 
@@ -29,6 +30,7 @@ function toForm(profile: AlumniProfile): ProfileForm {
     current_company: profile.current_company,
     designation: profile.designation,
     industry: profile.industry,
+    linkedin_url: profile.linkedin_url,
     is_open_to_referrals: profile.is_open_to_referrals,
   };
 }
@@ -72,6 +74,7 @@ export default function AlumniProfilePage() {
         current_company: form.current_company.trim(),
         designation: form.designation.trim(),
         industry: form.industry.trim(),
+        linkedin_url: form.linkedin_url.trim(),
         is_open_to_referrals: form.is_open_to_referrals,
       });
       setProfile(updated);
@@ -176,6 +179,12 @@ export default function AlumniProfilePage() {
           <label>Current company<input maxLength={150} value={form.current_company} onChange={(event) => setForm({ ...form, current_company: event.target.value })} placeholder="Company name" /></label>
           <label>Designation<input maxLength={150} value={form.designation} onChange={(event) => setForm({ ...form, designation: event.target.value })} placeholder="Current job title" /></label>
           <label>Industry<input maxLength={100} value={form.industry} onChange={(event) => setForm({ ...form, industry: event.target.value })} placeholder="Technology, Finance, Healthcare…" /></label>
+          <label>LinkedIn profile URL (optional)
+            <input type="url" maxLength={500} value={form.linkedin_url}
+              onChange={(event) => setForm({ ...form, linkedin_url: event.target.value })}
+              placeholder="https://www.linkedin.com/in/your-profile" />
+            <small>Students can see this link in the alumni directory.</small>
+          </label>
         </div>
 
         <section className="alumni-availability-control">

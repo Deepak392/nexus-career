@@ -7,11 +7,25 @@ Ensures that notification/event dispatch failure never breaks the primary transa
 """
 
 import logging
+from collections import defaultdict
+from collections.abc import Callable
 from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger("nexus_career.events")
 
 _event_store: List[Dict[str, Any]] = []
+
+
+_handlers: dict[str, list[Callable[[dict[str, Any]], None]]] = defaultdict(list)
+
+
+def register_handler(
+    event_type: str,
+    handler: Callable[[dict[str, Any]], None],
+) -> None:
+    """Register a handler for an event type."""
+    if handler not in _handlers[event_type]:
+        _handlers[event_type].append(handler)
 
 
 def emit(event_type: str, payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -30,6 +44,14 @@ def emit(event_type: str, payload: Dict[str, Any]) -> Dict[str, Any]:
     }
     _event_store.append(event)
     logger.info("EVENT_EMITTED: type=%s payload=%s", event_type, payload)
+
+    if event_type in _handlers:
+        for handler in _handlers[event_type]:
+            try:
+                handler(payload)
+            except Exception:
+                logger.exception("Event handler failed for %s", event_type)
+        return event
 
     # Deliver in-app notification if recipient is identified
     try:

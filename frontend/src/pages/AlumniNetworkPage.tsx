@@ -20,6 +20,19 @@ interface ReferralForm {
 
 const emptyForm: ReferralForm = { opportunityUrl: "", resume: null, note: "" };
 
+function isValidLinkedInUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === "https:" &&
+      (url.hostname === "linkedin.com" ||
+        url.hostname.endsWith(".linkedin.com"))
+    );
+  } catch {
+    return false;
+  }
+}
+
 export default function AlumniNetworkPage() {
   const { user } = useAuth();
   const [company, setCompany] = useState("");
@@ -109,6 +122,19 @@ export default function AlumniNetworkPage() {
                 <div><dt>Degree / batch</dt><dd>{person.degree_programme} · {person.graduation_year}</dd></div>
                 <div><dt>Industry</dt><dd>{person.industry || "Not specified"}</dd></div>
               </dl>
+
+              {person.linkedin_url &&
+                isValidLinkedInUrl(person.linkedin_url) && (
+                  <p className="alumni-linkedin-link">
+                    <a
+                      href={person.linkedin_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      View LinkedIn profile ↗
+                    </a>
+                  </p>
+                )}
               <div className="alumni-directory-actions">
                 <span className="alumni-status available">Open to referrals</span>
                 <button className="alumni-primary-button" type="button" disabled={!user?.is_verified} onClick={() => { setActiveId(activeId === person.id ? null : person.id); setForm(emptyForm); setError(""); }}>

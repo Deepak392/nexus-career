@@ -13,6 +13,12 @@ class Notification(models.Model):
         OPPORTUNITY_APPROVED = "OPPORTUNITY_APPROVED", "Opportunity approved"
         OPPORTUNITY_REJECTED = "OPPORTUNITY_REJECTED", "Opportunity rejected"
 
+    deduplication_key = models.CharField(
+        max_length=255,
+        unique=True,
+        null=True,
+        blank=True,
+    )
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,

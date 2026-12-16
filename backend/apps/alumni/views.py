@@ -16,6 +16,7 @@ from api.core.audit import log_verification_audit
 from api.core.files import PRIVATE_PDF_RENDERERS, private_pdf_download
 from api.core.permissions import IsIPCAdmin
 from apps.accounts.models import User
+from api.core import events
 from apps.notifications.models import Notification
 
 from .models import AlumniProfile, ReferralRequest, ReferralRequestHistory
@@ -139,6 +140,7 @@ class AlumniSearchView(generics.ListAPIView):
 
 def referral_queryset_for_user(user):
     queryset = ReferralRequest.objects.select_related(
+        "opportunity",
         "student",
         "student__student_profile",
         "alumni_profile",
@@ -184,7 +186,8 @@ class ReferralRequestListCreateView(APIView):
                 referral = ReferralRequest.objects.create(
                     student=request.user,
                     alumni_profile=alumni_profile,
-                    opportunity_url=serializer.validated_data["opportunity_url"],
+                    opportunity=serializer.validated_data.get("opportunity"),
+                    opportunity_url=serializer.validated_data.get("opportunity_url"),
                     resume=serializer.validated_data["resume"],
                     note=serializer.validated_data["note"],
                 )
@@ -196,19 +199,16 @@ class ReferralRequestListCreateView(APIView):
                     changed_by=request.user,
                     note="Referral request submitted.",
                 )
-                Notification.objects.create(
-                    recipient=alumni_profile.user,
-                    notification_type=Notification.NotificationType.REFERRAL_REQUEST,
-                    title="New student referral request",
-                    message=(
-                        f"{request.user.get_full_name() or request.user.username} "
-                        "has requested a referral."
-                    ),
-                    referral_request=referral,
+                events.emit(
+                    "referral.requested",
+                    {
+                        "referral_request_id": referral.pk,
+                        "deduplication_key": f"referral:{referral.pk}:requested",
+                    },
                 )
         except IntegrityError:
             raise ValidationError({
-                "opportunity_url": (
+                "non_field_errors": (
                     "You already have an active referral request to this alumnus "
                     "for this opportunity."
                 )
@@ -344,7 +344,7 @@ class ReferralRequestActionView(APIView):
                 referral.status = next_status
                 referral.save(update_fields=["status", "updated_at"])
 
-            ReferralRequestHistory.objects.create(
+            history = ReferralRequestHistory.objects.create(
                 referral_request=referral,
                 event=event,
                 previous_status=previous_status,
@@ -352,12 +352,17 @@ class ReferralRequestActionView(APIView):
                 changed_by=actor,
                 note=note,
             )
-            Notification.objects.create(
-                recipient=notification_recipient,
-                notification_type=notification_type,
-                title=notification_title,
-                message=notification_message,
-                referral_request=referral,
+            events.emit(
+                "referral.updated",
+                {
+                    "referral_request_id": referral.pk,
+                    "history_id": history.pk,
+                    "recipient_id": notification_recipient.pk,
+                    "notification_type": notification_type,
+                    "title": notification_title,
+                    "message": notification_message,
+                    "deduplication_key": f"referral:{referral.pk}:history:{history.pk}",
+                },
             )
 
         referral = referral_queryset_for_user(actor).get(pk=referral.pk)
