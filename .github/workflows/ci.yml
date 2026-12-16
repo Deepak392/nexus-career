@@ -29,6 +29,17 @@ jobs:
       - name: Validate docker-compose.yml
         run: docker compose config --quiet
 
+      - name: Pull backend images with registry fallback
+        run: |
+          # Keep the Compose and Dockerfile tags available locally during Docker Hub throttling.
+          for image in postgres:17 python:3.12-slim; do
+            if ! docker pull "$image"; then
+              mirror="public.ecr.aws/docker/library/$image"
+              docker pull "$mirror"
+              docker tag "$mirror" "$image"
+            fi
+          done
+
       - name: Build and start PostgreSQL and Django
         run: docker compose up -d --build --wait db backend
 

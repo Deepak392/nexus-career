@@ -246,9 +246,6 @@ h3,
   color: var(--text-muted);
   font-weight: 480;
 }
-.nexus-logo {
-  background: transparent url(/mark.svg) center/cover;
-}
 @media (max-width: 1080px) {
   body {
     --nav-height: 66px;
