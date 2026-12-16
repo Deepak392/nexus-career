@@ -18,7 +18,7 @@ This document describes the implemented Alumni and referral increment against th
 
 ## Alumni verification lifecycle
 
-1. Alumni complete their profile and submit graduation evidence as a PDF (maximum 5 MB).
+1. Alumni complete their profile and submit graduation evidence as a PDF (maximum 4 MB).
 2. The backend validates the file and stores it using a generated filename under the private media root.
 3. The profile remains Pending until an IPC administrator reviews the evidence.
 4. IPC administrators can download the proof using an authenticated endpoint and verify or reject the profile.

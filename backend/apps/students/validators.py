@@ -5,7 +5,7 @@ from rest_framework import serializers
 
 
 def max_upload_bytes():
-    """Upload limit from settings.MAX_UPLOAD_MB (4 on Vercel, 5 elsewhere)."""
+    """Upload limit from settings.MAX_UPLOAD_MB (default 4 MB)."""
     return settings.MAX_UPLOAD_MB * 1024 * 1024
 
 

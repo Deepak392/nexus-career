@@ -217,7 +217,12 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
 
 # Largest resume or graduation proof accepted, in MB. Vercel rejects request
 # bodies above the configured platform limit, so leave room for multipart data.
-MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "5"))
+MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "4"))
+
+# Only trust the Vercel edge header when deployed behind that edge.
+ON_VERCEL = os.getenv("VERCEL") == "1"
+LOGIN_FAILURES_PER_MINUTE = 5
+UPLOADS_PER_MINUTE = 10
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

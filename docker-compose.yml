@@ -42,7 +42,7 @@ services:
       EMAIL_TIMEOUT: ${EMAIL_TIMEOUT:-10}
       DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-no-reply@nexus-career.local}
       PASSWORD_RESET_TIMEOUT: ${PASSWORD_RESET_TIMEOUT:-1800}
-      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-5}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-4}
       PRIVATE_MEDIA_ROOT: /var/lib/nexus/private_media
       PGDATABASE: nexus_career
       PGUSER: nexus_user
@@ -70,7 +70,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     environment:
-      VITE_MAX_UPLOAD_MB: ${VITE_MAX_UPLOAD_MB:-${MAX_UPLOAD_MB:-5}}
+      VITE_MAX_UPLOAD_MB: ${VITE_MAX_UPLOAD_MB:-${MAX_UPLOAD_MB:-4}}
       VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000/api/v1}
     ports:
       - "5173:5173"

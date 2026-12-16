@@ -15,9 +15,11 @@ from rest_framework.views import APIView
 from api.core.audit import log_verification_audit
 from api.core.files import PRIVATE_PDF_RENDERERS, private_pdf_download
 from api.core.permissions import IsIPCAdmin
+from api.core.throttles import UploadThrottle
 from apps.accounts.models import User
 from api.core import events
 from apps.notifications.models import Notification
+from apps.recruiters.models import WorkflowAuditEvent
 
 from .models import AlumniProfile, ReferralRequest, ReferralRequestHistory
 from .serializers import (
@@ -155,6 +157,7 @@ def referral_queryset_for_user(user):
 
 
 class ReferralRequestListCreateView(APIView):
+    throttle_classes = [UploadThrottle]
     permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
@@ -381,7 +384,9 @@ class ReferralResumeDownloadView(APIView):
         referral = get_object_or_404(referral_queryset_for_user(request.user), pk=pk)
         if not referral.resume or not referral.resume.name:
             raise ValidationError({"resume": "No resume is attached to this referral."})
-        return private_pdf_download(referral.resume, "student-referral-resume.pdf")
+        return private_pdf_download(
+            request, referral.resume, "student-referral-resume.pdf", WorkflowAuditEvent.ObjectType.REFERRAL,
+        )
 
 
 class AlumniEngagementMetricsView(APIView):
@@ -411,6 +416,7 @@ class AlumniEngagementMetricsView(APIView):
 
 
 class AlumniGraduationProofUploadView(APIView):
+    throttle_classes = [UploadThrottle]
     permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
@@ -481,7 +487,9 @@ class AlumniGraduationProofDownloadView(APIView):
         profile = get_object_or_404(AlumniProfile, pk=pk)
         if not profile.graduation_proof or not profile.graduation_proof.name:
             raise ValidationError({"graduation_proof": "No graduation proof is attached."})
-        return private_pdf_download(profile.graduation_proof, "alumni-graduation-proof.pdf")
+        return private_pdf_download(
+            request, profile.graduation_proof, "alumni-graduation-proof.pdf", WorkflowAuditEvent.ObjectType.ALUMNI,
+        )
 
 
 @transaction.atomic
