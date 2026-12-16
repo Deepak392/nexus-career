@@ -46,6 +46,9 @@ export default function AlumniDashboardPage() {
     return () => { active = false; };
   }, []);
 
+  const verified = profile?.verification_status === "VERIFIED";
+  const available = verified && profile.is_open_to_referrals;
+
   if (loading) {
     return <main className="alumni-page"><div className="alumni-state">Loading alumni workspace…</div></main>;
   }
@@ -80,7 +83,7 @@ export default function AlumniDashboardPage() {
         </section>
       )}
 
-      {profile?.verification_status !== "VERIFIED" && (
+      {profile && !verified && (
         <div className="alumni-alert info" role="status">
           Your alumni profile is {statusLabel(profile?.verification_status ?? "PENDING")}. Only verified alumni are visible in the student directory.
         </div>
@@ -100,14 +103,16 @@ export default function AlumniDashboardPage() {
         <article className="alumni-panel">
           <div className="alumni-panel-heading">
             <div><h2>Referral availability</h2><p>Control whether students can send you new requests.</p></div>
-            <span className={`alumni-status ${profile?.is_open_to_referrals ? "available" : "unavailable"}`}>
-              {profile?.is_open_to_referrals ? "Available" : "Unavailable"}
+            <span className={`alumni-status ${available ? "available" : "unavailable"}`}>
+              {available ? "Available" : "Unavailable"}
             </span>
           </div>
           <p className="alumni-muted">
-            {profile?.is_open_to_referrals
-              ? "Your verified profile is eligible to appear in the student referral directory."
-              : "Students cannot send you new referral requests while availability is off."}
+            {!verified
+              ? "Students can only request referrals from verified alumni."
+              : available
+                ? "Your verified profile is eligible to appear in the student referral directory."
+                : "Students cannot send you new referral requests while availability is off."}
           </p>
           <Link to="/alumni/profile" className="alumni-text-link">Change availability and profile details →</Link>
         </article>
