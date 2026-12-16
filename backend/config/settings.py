@@ -29,6 +29,12 @@ ALLOWED_HOSTS = [
     for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
     if host.strip()
 ]
+# Vercel sets these to the deployment's own host names (no scheme), so preview
+# and production deployments of the backend accept their own URLs.
+for _vercel_host_var in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+    _vercel_host = os.getenv(_vercel_host_var, "").strip()
+    if _vercel_host and _vercel_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_vercel_host)
 CORS_ALLOWED_ORIGINS = [
     origin.strip().rstrip("/")
     for origin in os.getenv(
@@ -37,6 +43,10 @@ CORS_ALLOWED_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
+# Optional, for frontend preview deployments whose URL changes on every push.
+# Separate several patterns with spaces, e.g.
+# ^https://nexus-career-[a-z0-9-]+-myteam\.vercel\.app$
+CORS_ALLOWED_ORIGIN_REGEXES = os.getenv("CORS_ALLOWED_ORIGIN_REGEXES", "").split()
 CSRF_TRUSTED_ORIGINS = [
     origin.strip().rstrip("/")
     for origin in os.getenv(
@@ -152,6 +162,9 @@ TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"
+# Needed for collectstatic. Vercel runs collectstatic automatically when this is
+# set and serves the files from its CDN, so the admin and API docs are styled.
+STATIC_ROOT = Path(os.getenv("DJANGO_STATIC_ROOT", BASE_DIR / "staticfiles"))
 
 # The reset link is short-lived and is invalidated after the password changes.
 PASSWORD_RESET_TIMEOUT = int(os.getenv("PASSWORD_RESET_TIMEOUT", "1800"))
@@ -201,6 +214,10 @@ if PRIVATE_MEDIA_BUCKET:
         },
     }
 DATA_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
+
+# Largest resume or graduation proof accepted, in MB. Vercel rejects request
+# bodies above the configured platform limit, so leave room for multipart data.
+MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "5"))
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

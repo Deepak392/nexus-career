@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
 import { getApiErrorMessage } from "../services/auth";
+import { MAX_UPLOAD_MB } from "../utils/uploads";
 import {
   getAlumniProfile,
   updateAlumniProfile,
@@ -148,7 +149,7 @@ export default function AlumniProfilePage() {
           </div>
         )}
         <form className="alumni-inline-form" onSubmit={handleProofUpload}>
-          <label>Graduation proof (PDF, max 5 MB)
+          <label>Graduation proof (PDF, max {MAX_UPLOAD_MB} MB)
             <input
               type="file"
               accept="application/pdf,.pdf"

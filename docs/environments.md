@@ -56,6 +56,8 @@ The team decided to host on Vercel (free Hobby plan). Vercel builds from GitHub 
 
 ### Hosted environment variables
 
+Set backend `MAX_UPLOAD_MB` and frontend `VITE_MAX_UPLOAD_MB` to the same positive integer (default 5). Use 4 for a 4.5 MB request limit to leave room for multipart data. For preview origins, prefer an explicit allowlist. Optional `CORS_ALLOWED_ORIGIN_REGEXES` accepts space-separated patterns anchored to the team's frontend project.
+
 Set these in the Vercel dashboard. Never commit them.
 
 | Variable | Project | Value |
@@ -175,3 +177,7 @@ The Docker image runs Django's development server (`runserver`), so it is for lo
 
 - Backup schedule and retention period for the hosted database (the SRS requires a retention policy)
 - Structured logging and monitoring (SRS 12.3, point 7)
+
+## Backend image publishing
+
+After a successful CI push run on main, CD publishes the tested commit to GHCR with its SHA and the latest tag. Pull request checks do not publish images.

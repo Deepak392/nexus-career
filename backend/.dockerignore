@@ -1,6 +1,15 @@
 __pycache__/
 *.pyc
 .env
+.env.*
 venv/
+.venv/
 .git/
 media/
+# Uploaded resumes and graduation proofs from local testing must never be
+# copied into an image.
+private_media/
+staticfiles/
+.pytest_cache/
+.coverage
+htmlcov/
