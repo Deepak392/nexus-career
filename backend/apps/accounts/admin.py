@@ -1,6 +1,8 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
+from apps.students.models import StudentProfile
+
 from .models import User
 
 
@@ -30,3 +32,11 @@ class CustomUserAdmin(UserAdmin):
             {"fields": ("email", "role", "is_verified")},
         ),
     )
+
+    def save_model(self, request, obj, form, change):
+        invalidate = change and bool({"email", "role"}.intersection(form.changed_data))
+        if invalidate and obj.role == User.Role.STUDENT:
+            obj.is_verified = False
+        super().save_model(request, obj, form, change)
+        if invalidate:
+            StudentProfile.objects.filter(user=obj).update(academic_verified_at=None)

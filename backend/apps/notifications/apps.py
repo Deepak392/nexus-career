@@ -12,7 +12,7 @@ class NotificationsConfig(AppConfig):
         from apps.notifications.handlers import handle_referral_updated
         from apps.notifications.handlers import handle_opportunity_approved
         from apps.notifications.handlers import handle_opportunity_rejected
-        
+
         register_handler(
             "application.submitted",
             handle_application_submitted,

@@ -7,7 +7,7 @@
 }
 .sidebar-brand { display: flex; align-items: center; gap: 11px; margin: 0 8px 38px; color: #fff; text-decoration: none; font-size: 18px; font-weight: 650; letter-spacing: -.035em; }
 .sidebar-brand strong { color: #bac8eb; font-weight: 700; }
-.sidebar-brand-mark { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 8px; background: #5974b1; color: #fff; font-size: 19px; font-weight: 800; }
+.sidebar-brand-mark { width: 34px; height: 34px; }
 .sidebar-section-label { padding: 0 12px 11px; color: #8292af; font-size: 10px; font-weight: 750; letter-spacing: .15em; }
 .sidebar-nav { display: flex; flex-direction: column; gap: 4px; }
 .sidebar-link { display: flex; align-items: center; gap: 12px; min-height: 43px; padding: 10px 12px; border: 1px solid transparent; border-radius: 6px; color: #c4cee0; text-decoration: none; font-size: 13px; font-weight: 540; transition: background .15s ease, color .15s ease; }

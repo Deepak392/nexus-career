@@ -13,6 +13,7 @@ import {
   logout as apiLogout,
   getCurrentUser,
   getAccessToken,
+  onSessionEnded,
   clearAuthTokens,
   type AlumniRegistrationDetails,
   type AuthUser,
@@ -32,6 +33,7 @@ interface AuthContextType {
     alumniDetails?: AlumniRegistrationDetails
   ) => Promise<void>;
   logout: () => Promise<void>;
+  reloadUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -39,6 +41,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => onSessionEnded(() => setUser(null)), []);
 
   useEffect(() => {
     let active = true;
@@ -136,6 +140,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }
 
+  async function reloadUser() {
+    const currentUser = await getCurrentUser();
+    setUser((current) => current?.id === currentUser.id ? currentUser : current);
+  }
+
   return (
     <AuthContext.Provider
       value={{
@@ -145,6 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login: handleLogin,
         register: handleRegister,
         logout: handleLogout,
+        reloadUser,
       }}
     >
       {children}

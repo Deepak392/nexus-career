@@ -9,16 +9,25 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}  
+
 jobs:
   backend:
     name: Backend (Django + PostgreSQL)
     runs-on: ubuntu-latest
+  
+  
     steps:
       - name: Check out the code
         uses: actions/checkout@v7
 
       - name: Create local CI environment
         run: cp .env.example .env
+
+      - name: Validate docker-compose.yml
+        run: docker compose config --quiet
 
       - name: Build and start PostgreSQL and Django
         run: docker compose up -d --build --wait db backend
@@ -37,7 +46,7 @@ jobs:
         run: docker compose exec -T backend python manage.py migrate
 
       - name: Run backend tests
-        run: docker compose exec -T backend python manage.py test
+        run: docker compose exec -T backend python -m pytest
 
       - name: Show service logs on failure
         if: failure()
@@ -90,6 +99,9 @@ jobs:
 
       - name: Lint frontend
         run: npm run lint
+
+      - name: Test frontend
+        run: npm test
 
       - name: Build frontend
         run: npm run build

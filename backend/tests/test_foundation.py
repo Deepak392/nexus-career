@@ -35,19 +35,19 @@ class FoundationTests(SimpleTestCase):
                 response = self.client.get(reverse(name))
                 self.assertEqual(response.status_code, 200)
                 self.assertIn("text/html", response["Content-Type"])
-                
+
     def test_event_handler_receives_emitted_payload(self):
-            received = []
+        received = []
 
-            def handler(payload):
-                received.append(payload)
+        def handler(payload):
+            received.append(payload)
 
-            events.register_handler("test.event", handler)
+        events.register_handler("test.event", handler)
 
-            payload = {"application_id": 123}
-            events.emit("test.event", payload)
+        payload = {"application_id": 123}
+        events.emit("test.event", payload)
 
-            self.assertEqual(received, [payload])
+        self.assertEqual(received, [payload])
 
     def test_registering_same_handler_twice_does_not_duplicate_dispatch(self):
         received = []
@@ -61,7 +61,7 @@ class FoundationTests(SimpleTestCase):
         events.emit("test.duplicate", {"id": 1})
 
         self.assertEqual(len(received), 1)
-        
+
     def test_handler_failure_does_not_break_event_dispatch(self):
         received = []
 

@@ -1,5 +1,5 @@
 const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ||
+  import.meta.env?.VITE_API_BASE_URL ||
   "http://localhost:8000/api/v1"
 ).replace(/\/$/, "");
 
@@ -45,6 +45,15 @@ export class RegistrationSignInError extends Error {
 
 const ACCESS_KEY = "nexus_access_token";
 const REFRESH_KEY = "nexus_refresh_token";
+const SESSION_ENDED = "nexus-session-ended";
+
+let sessionVersion = 0;
+let refreshing: { version: number; result: Promise<string | null> } | null = null;
+
+export function onSessionEnded(listener: () => void): () => void {
+  window.addEventListener(SESSION_ENDED, listener);
+  return () => window.removeEventListener(SESSION_ENDED, listener);
+}
 
 export function getAccessToken(): string | null {
   return sessionStorage.getItem(ACCESS_KEY);
@@ -60,8 +69,10 @@ function saveTokens(tokens: TokenPair): void {
 }
 
 export function clearAuthTokens(): void {
+  sessionVersion += 1;
   sessionStorage.removeItem(ACCESS_KEY);
   sessionStorage.removeItem(REFRESH_KEY);
+  window.dispatchEvent(new Event(SESSION_ENDED));
 }
 
 export function getApiErrorMessage(payload: unknown): string {
@@ -97,123 +108,104 @@ async function readResponse<T>(response: Response): Promise<T> {
   return data as T;
 }
 
-async function refreshAccessToken(): Promise<boolean> {
+async function fetchApi(path: string, options: RequestInit): Promise<Response> {
+  try {
+    return await fetch(API_BASE_URL + path, options);
+  } catch {
+    throw new Error("Cannot connect to the Nexus Career backend. Try again shortly.");
+  }
+}
+
+function refreshAccessToken(version: number, rejectedToken: string | null): Promise<string | null> {
+  if (version !== sessionVersion) return Promise.resolve(null);
+  const currentToken = getAccessToken();
+  if (currentToken && currentToken !== rejectedToken) return Promise.resolve(currentToken);
+  if (refreshing?.version === version) return refreshing.result;
+
   const refresh = getRefreshToken();
   if (!refresh) {
-    return false;
+    clearAuthTokens();
+    return Promise.resolve(null);
   }
 
-  try {
-    const response = await fetch(`${API_BASE_URL}/auth/refresh/`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({ refresh }),
-    });
-    if (!response.ok) {
+  const result = fetchApi("/auth/refresh/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ refresh }),
+  }).then(async (response) => {
+    if (version !== sessionVersion) return null;
+    if ([400, 401, 403].includes(response.status)) {
       clearAuthTokens();
-      return false;
+      return null;
     }
-    const tokens = (await response.json()) as TokenPair;
+    const tokens = await readResponse<TokenPair>(response);
+    if (version !== sessionVersion) return null;
     saveTokens(tokens);
-    return true;
-  } catch {
-    clearAuthTokens();
-    return false;
+    return tokens.access;
+  }).finally(() => {
+    if (refreshing?.version === version) refreshing = null;
+  });
+
+  refreshing = { version, result };
+  return result;
+}
+
+async function request(
+  path: string,
+  options: RequestInit,
+  accept: string,
+  token?: string,
+  retryOnUnauthorized = true,
+): Promise<Response> {
+  const version = sessionVersion;
+  const headers = new Headers(options.headers);
+  headers.set("Accept", accept);
+  if (options.body && !(options.body instanceof FormData)) {
+    headers.set("Content-Type", "application/json");
   }
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  const response = await fetchApi(path, { ...options, headers });
+  if (response.status === 401 && token && retryOnUnauthorized) {
+    const refreshedToken = await refreshAccessToken(version, token);
+    if (refreshedToken && version === sessionVersion) {
+      headers.set("Authorization", `Bearer ${refreshedToken}`);
+      const retried = await fetchApi(path, { ...options, headers });
+      if (retried.status === 401 && version === sessionVersion && getAccessToken() === refreshedToken) {
+        clearAuthTokens();
+      }
+      return retried;
+    }
+  }
+  return response;
 }
 
 async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
   token?: string,
-  retryOnUnauthorized = true
+  retryOnUnauthorized = true,
 ): Promise<T> {
-  const headers = new Headers(options.headers);
-  headers.set("Accept", "application/json");
-  if (options.body && !(options.body instanceof FormData)) {
-    headers.set("Content-Type", "application/json");
-  }
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      ...options,
-      headers,
-    });
-  } catch {
-    throw new Error(
-      "Cannot connect to the backend. Check that Django is running on port 8000."
-    );
-  }
-
-  if (response.status === 401 && token && retryOnUnauthorized) {
-    const refreshed = await refreshAccessToken();
-    if (refreshed) {
-      return apiRequest<T>(
-        path,
-        options,
-        getAccessToken() ?? undefined,
-        false
-      );
-    }
-    clearAuthTokens();
-  }
+  const response = await request(path, options, "application/json", token, retryOnUnauthorized);
   return readResponse<T>(response);
+}
+
+function requireAccessToken(): string {
+  const token = getAccessToken();
+  if (!token) throw new Error("Please sign in to continue.");
+  return token;
 }
 
 export async function authenticatedRequest<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
 ): Promise<T> {
-  const token = getAccessToken();
-  if (!token) {
-    throw new Error("Please sign in to continue.");
-  }
-  return apiRequest<T>(path, options, token);
+  return apiRequest<T>(path, options, requireAccessToken());
 }
 
-export async function authenticatedBlobRequest(
-  path: string,
-  options: RequestInit = {}
-): Promise<Blob> {
-  const token = getAccessToken();
-  if (!token) {
-    throw new Error("Please sign in to continue.");
-  }
-
-  const headers = new Headers(options.headers);
-  headers.set("Accept", "application/pdf");
-  headers.set("Authorization", `Bearer ${token}`);
-
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
-  } catch {
-    throw new Error("Cannot connect to the backend. Check that Django is running on port 8000.");
-  }
-
-  if (response.status === 401) {
-    const refreshed = await refreshAccessToken();
-    if (refreshed) {
-      const refreshedHeaders = new Headers(options.headers);
-      refreshedHeaders.set("Accept", "application/pdf");
-      refreshedHeaders.set("Authorization", `Bearer ${getAccessToken()}`);
-      response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers: refreshedHeaders });
-    } else {
-      clearAuthTokens();
-    }
-  }
-
-  if (!response.ok) {
-    const payload = await response.json().catch(() => null);
-    throw new ApiError(payload, response.status);
-  }
+export async function authenticatedBlobRequest(path: string): Promise<Blob> {
+  const response = await request(path, {}, "application/pdf", requireAccessToken());
+  if (!response.ok) await readResponse(response);
   return response.blob();
 }
 
@@ -222,6 +214,7 @@ export async function login(username: string, password: string): Promise<AuthUse
     method: "POST",
     body: JSON.stringify({ username, password }),
   });
+  sessionVersion += 1;
   saveTokens(tokens);
   try {
     return await getCurrentUser();
@@ -284,7 +277,7 @@ export async function register(
 
 export async function getCurrentUser(): Promise<AuthUser> {
   if (!getAccessToken() && getRefreshToken()) {
-    const refreshed = await refreshAccessToken();
+    const refreshed = await refreshAccessToken(sessionVersion, null);
     if (!refreshed) {
       throw new Error("Your session has expired. Please log in again.");
     }
@@ -299,6 +292,7 @@ export async function getCurrentUser(): Promise<AuthUser> {
 export async function logout(): Promise<void> {
   const access = getAccessToken();
   const refresh = getRefreshToken();
+  clearAuthTokens();
   try {
     if (access && refresh) {
       await apiRequest(
@@ -313,8 +307,6 @@ export async function logout(): Promise<void> {
     }
   } catch {
     // Always clear the local session, even if the backend is unavailable.
-  } finally {
-    clearAuthTokens();
   }
 }
 
@@ -338,5 +330,16 @@ export async function confirmPasswordReset(
       token,
       new_password: newPassword,
     }),
+  });
+}
+
+export function resendStudentVerification(): Promise<{ detail: string }> {
+  return authenticatedRequest("/auth/verify-email/resend/", { method: "POST" });
+}
+
+export function confirmStudentEmail(uid: string, token: string): Promise<void> {
+  return apiRequest("/auth/verify-email/", {
+    method: "POST",
+    body: JSON.stringify({ uid, token }),
   });
 }

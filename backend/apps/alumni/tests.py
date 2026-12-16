@@ -1,3 +1,5 @@
+import tempfile
+from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.test import override_settings
@@ -36,6 +38,20 @@ class AlumniProfileAPITests(APITestCase):
             "industry": "Technology",
             "is_open_to_referrals": True,
         }
+
+    def test_linkedin_url_can_be_set_and_cleared(self):
+        AlumniProfile.objects.create(user=self.alumni, **self.valid_data)
+        for url in ("https://www.linkedin.com/in/alumni", ""):
+            response = self.client.patch(self.url, {"linkedin_url": url}, format="json")
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            self.assertEqual(response.data["linkedin_url"], url)
+
+    def test_rejects_insecure_or_unrelated_linkedin_urls(self):
+        AlumniProfile.objects.create(user=self.alumni, **self.valid_data)
+        for url in ("http://linkedin.com/in/test", "https://linkedin.com.example.org/in/test"):
+            response = self.client.patch(self.url, {"linkedin_url": url}, format="json")
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertIn("linkedin_url", response.data)
 
     def test_alumni_can_create_profile(self):
         response = self.client.post(self.url, self.valid_data, format="json")
@@ -161,7 +177,7 @@ class AlumniProfileAPITests(APITestCase):
         self.assertEqual(response.data["count"], 0)
 
 
-@override_settings(MEDIA_ROOT="/tmp/nexus-career-alumni-tests")
+@override_settings(MEDIA_ROOT=str(Path(tempfile.gettempdir()) / "nexus-career-alumni-tests"))
 class AlumniReferralWorkflowTests(APITestCase):
     def setUp(self):
         self.student = User.objects.create_user(
@@ -171,6 +187,7 @@ class AlumniReferralWorkflowTests(APITestCase):
             email="ravi.student@example.com",
             password="TestPassword123!",
             role=User.Role.STUDENT,
+            is_verified=True,
         )
         self.alumni_user = User.objects.create_user(
             username="referralalumni",
@@ -522,7 +539,7 @@ class AlumniReferralWorkflowTests(APITestCase):
 
 
 
-@override_settings(MEDIA_ROOT="/tmp/nexus-career-alumni-verification-tests")
+@override_settings(MEDIA_ROOT=str(Path(tempfile.gettempdir()) / "nexus-career-alumni-verification-tests"))
 class AlumniGraduationVerificationTests(APITestCase):
     def setUp(self):
         self.alumni = User.objects.create_user(

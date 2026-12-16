@@ -21,6 +21,7 @@ class AlreadyAppliedEligibilityTests(APITestCase):
             email="already-applied@example.com",
             password="StrongPass123!",
             role=User.Role.STUDENT,
+            is_verified=True,
         )
         recruiter = User.objects.create_user(
             username="already-applied-recruiter",
@@ -56,6 +57,7 @@ class AlreadyAppliedEligibilityTests(APITestCase):
             degree_programme="B.Tech",
             graduation_year=2027,
             cgpa="8.50",
+            academic_verified_at=timezone.now(),
             skills=["Python"],
         )
         Application.objects.create(

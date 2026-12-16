@@ -10,6 +10,10 @@ from apps.alumni.models import AlumniProfile
 from .models import User
 
 
+def student_email_domain():
+    return os.getenv("STUDENT_EMAIL_DOMAIN", "scds.saiuniversity.edu.in").strip().lower().lstrip("@")
+
+
 class RegisterSerializer(serializers.ModelSerializer):
     role = serializers.ChoiceField(
         choices=[
@@ -74,10 +78,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         email_domain = email.rpartition("@")[2]
 
         if role == User.Role.STUDENT:
-            allowed_domain = os.getenv(
-                "STUDENT_EMAIL_DOMAIN",
-                "scds.saiuniversity.edu.in",
-            ).strip().lower().lstrip("@")
+            allowed_domain = student_email_domain()
             if email_domain != allowed_domain:
                 raise serializers.ValidationError(
                     {

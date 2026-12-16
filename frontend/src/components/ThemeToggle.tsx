@@ -10,15 +10,22 @@ export default function ThemeToggle() {
       className="theme-toggle"
       type="button"
       onClick={toggleTheme}
-      aria-label={"Switch to " + nextTheme + " mode"}
+      aria-label="Dark mode"
       aria-pressed={isDark}
       title={"Switch to " + nextTheme + " mode"}
     >
-      <span className="theme-toggle-icon" aria-hidden="true">
-        {isDark ? "☀" : "☾"}
+      <span
+        className="theme-toggle-icon"
+        aria-hidden="true"
+      >
+        ☾
       </span>
-      <span>{isDark ? "Light mode" : "Dark mode"}</span>
-      <span className="theme-toggle-state">{isDark ? "On" : "Off"}</span>
+
+      <span>Dark mode</span>
+
+      <span className="theme-toggle-state">
+        {isDark ? "On" : "Off"}
+      </span>
     </button>
   );
 }

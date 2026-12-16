@@ -1,3 +1,4 @@
+from django.db import transaction
 from apps.applications.models import Application
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification
@@ -5,6 +6,8 @@ from apps.opportunities.models import Opportunity
 from apps.alumni.models import ReferralRequest
 from django.contrib.auth import get_user_model
 
+
+@transaction.atomic
 def handle_application_submitted(payload):
     application = Application.objects.select_related(
         "student",
@@ -23,7 +26,9 @@ def handle_application_submitted(payload):
         application=application,
         deduplication_key=f"application:{application.pk}:submitted",
     )
-    
+
+
+@transaction.atomic
 def handle_referral_requested(payload):
     referral = ReferralRequest.objects.select_related(
         "student",
@@ -41,13 +46,13 @@ def handle_referral_requested(payload):
         referral_request=referral,
         deduplication_key=payload["deduplication_key"],
     )
-    
+
+
+@transaction.atomic
 def handle_referral_updated(payload):
     User = get_user_model()
 
-    referral = ReferralRequest.objects.get(
-        pk=payload["referral_request_id"]
-    )
+    referral = ReferralRequest.objects.get(pk=payload["referral_request_id"])
     recipient = User.objects.get(pk=payload["recipient_id"])
 
     create_notification(
@@ -58,11 +63,11 @@ def handle_referral_updated(payload):
         referral_request=referral,
         deduplication_key=payload["deduplication_key"],
     )
-    
+
+
+@transaction.atomic
 def handle_opportunity_approved(payload):
-    opportunity = Opportunity.objects.get(
-        pk=payload["opportunity_id"]
-    )
+    opportunity = Opportunity.objects.get(pk=payload["opportunity_id"])
 
     create_notification(
         recipient=opportunity.created_by,
@@ -73,10 +78,9 @@ def handle_opportunity_approved(payload):
     )
 
 
+@transaction.atomic
 def handle_opportunity_rejected(payload):
-    opportunity = Opportunity.objects.get(
-        pk=payload["opportunity_id"]
-    )
+    opportunity = Opportunity.objects.get(pk=payload["opportunity_id"])
 
     create_notification(
         recipient=opportunity.created_by,

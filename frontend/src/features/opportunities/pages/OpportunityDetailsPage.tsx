@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
 
 import { useAuth } from "../../../context/AuthContext";
 import {
@@ -13,6 +13,7 @@ import type { Opportunity } from "../../../types";
 import { createApplication, type EligibilityResult } from "../../../services/student";
 import { getApiErrorMessage } from "../../../services/auth";
 import { formatDate } from "../../../utils/format";
+import "./OpportunityPages.css";
 
 interface DetailRequest { key: string; item: Opportunity | null; error: boolean; }
 interface SimilarRequest { opportunityId: string; items: Opportunity[]; }
@@ -21,6 +22,7 @@ interface EligibilityRequest { key: string; result: EligibilityResult | null; er
 export default function OpportunityDetailsPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const [reloadKey, setReloadKey] = useState(0);
   const [detailRequest, setDetailRequest] = useState<DetailRequest>({ key: "", item: null, error: false });
@@ -28,8 +30,10 @@ export default function OpportunityDetailsPage() {
   const [eligibilityRequest, setEligibilityRequest] = useState<EligibilityRequest>({ key: "", result: null, error: "" });
   const [savedRequest, setSavedRequest] = useState(() => ({
     opportunityId: id,
-    saved: getSavedIds().includes(id),
+    userId: user?.id,
+    saved: getSavedIds(user?.id).includes(id),
   }));
+  const [saveError, setSaveError] = useState("");
   const [applying, setApplying] = useState(false);
   const [applicationError, setApplicationError] = useState("");
 
@@ -37,11 +41,12 @@ export default function OpportunityDetailsPage() {
   const loading = detailRequest.key !== requestKey;
   const item = loading ? null : detailRequest.item;
   const error = !loading && detailRequest.error;
-  const saved = savedRequest.opportunityId === id ? savedRequest.saved : getSavedIds().includes(id);
+  const saved = savedRequest.opportunityId === id && savedRequest.userId === user?.id
+    ? savedRequest.saved : getSavedIds(user?.id).includes(id);
   const similar = item && similarRequest.opportunityId === item.id ? similarRequest.items : [];
 
   const isStudent = user?.role === "STUDENT";
-  const eligibilityKey = id + "::" + String(user?.id ?? "guest");
+  const eligibilityKey = id + "::" + String(user?.id ?? "guest") + "::" + String(user?.is_verified);
   const eligibility = isStudent && eligibilityRequest.key === eligibilityKey
     ? eligibilityRequest.result
     : null;
@@ -99,9 +104,22 @@ export default function OpportunityDetailsPage() {
     return () => { cancelled = true; };
   }, [item]);
 
+  function handleBack() {
+    if (location.state?.fromOpportunityNavigation === true) {
+      navigate(-1);
+    } else {
+      navigate("/opportunities", { replace: true });
+    }
+  }
+
   const handleToggleSaved = () => {
     if (!item) return;
-    setSavedRequest({ opportunityId: item.id, saved: toggleSaved(item.id) });
+    setSaveError("");
+    try {
+      setSavedRequest({ opportunityId: item.id, userId: user?.id, saved: toggleSaved(item.id, user?.id) });
+    } catch (requestError) {
+      setSaveError(getApiErrorMessage(requestError));
+    }
   };
 
   async function handleApply() {
@@ -128,8 +146,15 @@ export default function OpportunityDetailsPage() {
   }
 
   return (
-    <main className="container">
-      <Link to="/opportunities">← Back to opportunities</Link>
+    <main className="container opportunity-details-page">
+      <button
+        type="button"
+        className="btn secondary opportunity-back-button"
+        onClick={handleBack}
+      >
+        <span aria-hidden="true">←</span>
+        Back
+      </button>
 
       {loading && <div className="card skeleton tall" />}
       {error && (
@@ -213,6 +238,7 @@ export default function OpportunityDetailsPage() {
                 <p className="eligibility-missing">Missing profile information: {eligibility.missing_fields.join(", ")}.</p>
               )}
               {eligibility.resume_message && <p className="eligibility-missing">{eligibility.resume_message}</p>}
+              {!eligibility.email_verified && <p><Link to="/settings">Verify your university email to apply</Link>.</p>}
               {eligibility.already_applied && (
                 <p className="eligibility-summary">
                   You have already submitted an application for this opportunity. <Link to="/applications">View your applications</Link>.
@@ -225,8 +251,11 @@ export default function OpportunityDetailsPage() {
           )}
 
           {applicationError && <div className="notice no" role="alert">{applicationError}</div>}
+          {saveError && <div className="notice no" role="alert">{saveError}</div>}
           <h3>About this opportunity</h3>
-          <p>{item.description}</p>
+          <p className="opportunity-description">
+            {item.description}
+          </p>
           <h3>Skills</h3>
           <div className="chips">
             {item.skills.map((skill) => <span key={skill} className="chip">{skill}</span>)}
@@ -236,7 +265,7 @@ export default function OpportunityDetailsPage() {
           <h3>Requirements</h3>
           <ul>{item.requirements.map((requirement) => <li key={requirement}>{requirement}</li>)}</ul>
 
-          <div className="row">
+          <div className="row opportunity-actions">
             {item.applicationMethod === "External link" ? (
               eligibility?.ready_to_apply && item.externalApplicationUrl ? (
                 <a className="btn" href={item.externalApplicationUrl} target="_blank" rel="noopener noreferrer">
@@ -255,7 +284,7 @@ export default function OpportunityDetailsPage() {
                 {applying ? "Submitting…" : eligibility?.already_applied ? "Already applied" : "Apply"}
               </button>
             )}
-            <button className="btn secondary" onClick={handleToggleSaved}>
+            <button className="btn secondary" aria-pressed={saved} onClick={handleToggleSaved}>
               {saved ? "Saved" : "Save opportunity"}
             </button>
           </div>
@@ -276,7 +305,13 @@ export default function OpportunityDetailsPage() {
                 <span className="badge">{opportunity.type}</span>
                 <h3>{opportunity.title}</h3>
                 <p className="muted">{opportunity.company} • {opportunity.location}</p>
-                <Link className="btn" to={"/opportunities/" + opportunity.id}>View details</Link>
+                <Link 
+                  className="btn"
+                  to={"/opportunities/" + opportunity.id}
+                  state={{ fromOpportunityNavigation: true }}
+                >
+                  View details
+                </Link>
               </article>
             ))}
           </div>

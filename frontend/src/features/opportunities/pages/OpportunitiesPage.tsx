@@ -4,12 +4,13 @@ import OpportunityCard from "../components/OpportunityCard";
 import SearchBar from "../components/SearchBar";
 import FilterPanel from "../components/FilterPanel";
 import Pagination from "../components/Pagination";
+import "./OpportunityPages.css";
 
 export default function OpportunitiesPage() {
   const { query, data, loading, error, retry, update, clear } = useOpportunities();
 
   return (
-    <main className="container">
+    <main className="container opportunities-page">
       <h1>Opportunities</h1>
       <p className="muted">Published jobs and internships approved by the Internship and Placement Cell.</p>
       <SearchBar value={query.search ?? ""} onChange={(value) => update({ q: value })} />

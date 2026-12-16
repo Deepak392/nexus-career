@@ -1,4 +1,6 @@
-import { authenticatedRequest } from "./auth";
+import { authenticatedBlobRequest, authenticatedRequest } from "./auth";
+import type { ApiPage } from "./pagination";
+import type { StudentApplication } from "./student";
 
 export interface CompanyProfile {
   id: number;
@@ -54,15 +56,8 @@ export interface OpportunityPayload {
   external_application_url: string;
 }
 
-interface Paginated<T> {
-  results: T[];
-  count: number;
-  next: string | null;
-  previous: string | null;
-}
-
-function extractResults<T>(response: Paginated<T> | T[]): T[] {
-  return Array.isArray(response) ? response : response.results;
+interface RecruiterOpportunityPage extends ApiPage<OpportunityRecord> {
+  status_counts: { draft: number; pending: number; published: number };
 }
 
 export function getCompanyProfile(): Promise<CompanyProfile> {
@@ -79,11 +74,8 @@ export function saveCompanyProfile(
   });
 }
 
-export async function getRecruiterOpportunities(): Promise<OpportunityRecord[]> {
-  const response = await authenticatedRequest<
-    Paginated<OpportunityRecord> | OpportunityRecord[]
-  >("/recruiters/opportunities/");
-  return extractResults(response);
+export function getRecruiterOpportunities(page = 1): Promise<RecruiterOpportunityPage> {
+  return authenticatedRequest(`/recruiters/opportunities/?page=${page}`);
 }
 
 export function createOpportunity(payload: OpportunityPayload): Promise<OpportunityRecord> {
@@ -124,11 +116,8 @@ export function archiveOpportunity(id: number): Promise<OpportunityRecord> {
   );
 }
 
-export async function getPendingCompanies(): Promise<CompanyProfile[]> {
-  const response = await authenticatedRequest<
-    Paginated<CompanyProfile> | CompanyProfile[]
-  >("/ipc/companies/pending/");
-  return extractResults(response);
+export function getPendingCompanies(page = 1): Promise<ApiPage<CompanyProfile>> {
+  return authenticatedRequest(`/ipc/companies/pending/?page=${page}`);
 }
 
 export function verifyCompany(id: number): Promise<CompanyProfile> {
@@ -145,11 +134,8 @@ export function rejectCompany(id: number, reason: string): Promise<CompanyProfil
   );
 }
 
-export async function getPendingOpportunities(): Promise<OpportunityRecord[]> {
-  const response = await authenticatedRequest<
-    Paginated<OpportunityRecord> | OpportunityRecord[]
-  >("/ipc/opportunities/pending/");
-  return extractResults(response);
+export function getPendingOpportunities(page = 1): Promise<ApiPage<OpportunityRecord>> {
+  return authenticatedRequest(`/ipc/opportunities/pending/?page=${page}`);
 }
 
 export function approveOpportunity(id: number): Promise<OpportunityRecord> {
@@ -167,4 +153,24 @@ export function rejectOpportunity(
     `/ipc/opportunities/${id}/reject/`,
     { method: "POST", body: JSON.stringify({ reason }) }
   );
+}
+
+export interface RecruiterApplication extends StudentApplication {
+  student_name: string;
+  student_username: string;
+  allowed_statuses: string[];
+}
+
+export function getRecruiterApplications(page = 1): Promise<ApiPage<RecruiterApplication>> {
+  return authenticatedRequest(`/recruiters/applications/?page=${page}`);
+}
+
+export function reviewApplication(id: number, status: string, note: string): Promise<RecruiterApplication> {
+  return authenticatedRequest(`/recruiters/applications/${id}/review/`, {
+    method: "POST", body: JSON.stringify({ status, note }),
+  });
+}
+
+export function downloadApplicationResume(id: number): Promise<Blob> {
+  return authenticatedBlobRequest(`/recruiters/applications/${id}/resume/`);
 }

@@ -40,7 +40,7 @@ class StudentProfileSerializer(serializers.ModelSerializer):
         model = StudentProfile
         fields = [
             "id", "student_id", "department", "degree_programme", "graduation_year",
-            "cgpa", "skills", "areas_of_interest", "experience", "preferred_roles",
+            "cgpa", "academic_verified_at", "skills", "areas_of_interest", "experience", "preferred_roles",
             "preferred_locations", "work_mode", "resume", "remove_resume",
             "has_resume", "created_at", "updated_at",
         ]
@@ -79,6 +79,11 @@ class StudentProfileSerializer(serializers.ModelSerializer):
         old_resume = instance.resume if instance.resume else None
         if remove_resume:
             validated_data["resume"] = None
+        if any(
+            field in validated_data and validated_data[field] != getattr(instance, field)
+            for field in StudentProfile.ACADEMIC_FIELDS
+        ):
+            validated_data["academic_verified_at"] = None
         updated = super().update(instance, validated_data)
         if old_resume and (remove_resume or replacing_resume):
             old_resume.delete(save=False)

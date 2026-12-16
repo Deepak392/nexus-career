@@ -172,6 +172,16 @@ export default function StudentProfilePage() {
           <p className="student-muted">Keep your academic details and skills up to date so Nexus Career can check opportunity eligibility.</p>
         </div>
       </header>
+      {!user?.is_verified && (
+        <p className="student-panel">Verify your university email before applying or requesting a referral. <Link to="/settings">Manage email verification</Link>.</p>
+      )}
+      {profile && (
+        <p className="student-panel">
+          {profile.academic_verified_at
+            ? "Your university has verified your academic details. Changes to these details require another review."
+            : "Your academic details are awaiting university review. Verification is required for opportunities with academic criteria."}
+        </p>
+      )}
       {loading ? (
         <div className="student-panel student-state">Loading your profile…</div>
       ) : (

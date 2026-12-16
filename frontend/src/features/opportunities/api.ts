@@ -188,21 +188,36 @@ export async function getOpportunityEligibility(id: string): Promise<Eligibility
 
 const SAVED_KEY = "savedOpportunityIds";
 
-export function getSavedIds(): string[] {
+function savedKey(userId?: number): string {
+  return userId === undefined ? SAVED_KEY : `${SAVED_KEY}:${userId}`;
+}
+
+export function getSavedIds(userId?: number): string[] {
   try {
-    return JSON.parse(localStorage.getItem(SAVED_KEY) ?? "[]");
+    const ids: unknown = JSON.parse(localStorage.getItem(savedKey(userId)) ?? "[]");
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
   } catch {
     return [];
   }
 }
 
-export function toggleSaved(id: string): boolean {
-  const ids = getSavedIds();
-  const next = ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id];
+function storeSavedIds(ids: string[], userId?: number): void {
   try {
-    localStorage.setItem(SAVED_KEY, JSON.stringify(next));
+    localStorage.setItem(savedKey(userId), JSON.stringify(ids));
   } catch {
-    // Storage can be unavailable in private browsing contexts.
+    throw new Error("Saved opportunities cannot be updated because browser storage is unavailable.");
   }
+}
+
+export function toggleSaved(id: string, userId?: number): boolean {
+  const ids = getSavedIds(userId);
+  const next = ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id];
+  storeSavedIds(next, userId);
   return next.includes(id);
+}
+
+export function importBrowserSaves(userId: number): string[] {
+  const ids = [...new Set([...getSavedIds(userId), ...getSavedIds()])];
+  storeSavedIds(ids, userId);
+  return ids;
 }

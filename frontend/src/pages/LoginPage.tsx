@@ -51,7 +51,10 @@ export default function LoginPage() {
   return (
     <section className="auth-page">
       <aside className="auth-visual">
-        <div className="auth-visual-brand"><span className="auth-visual-logo">N</span><span>Nexus Career</span></div>
+        <div className="auth-visual-brand">
+          <span className="nexus-logo" aria-hidden="true" />
+          <span>Nexus Career</span>
+        </div>
         <div className="auth-visual-copy">
           <p className="auth-visual-eyebrow">THE CAMPUS CAREER NETWORK</p>
           <h2>Your campus career network, connected.</h2>
@@ -66,7 +69,7 @@ export default function LoginPage() {
       </aside>
       <div className="auth-card">
         <div className="auth-brand">
-          <span className="auth-logo">NC</span>
+          <span className="nexus-logo" aria-hidden="true" />
           <span>Nexus Career</span>
         </div>
 

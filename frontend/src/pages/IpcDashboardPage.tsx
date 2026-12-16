@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
+import PageControls from "../components/PageControls";
+import { usePagedRequest } from "../hooks/usePagedRequest";
 import { getApiErrorMessage } from "../services/auth";
 import {
   approveOpportunity,
@@ -8,8 +10,6 @@ import {
   rejectCompany,
   rejectOpportunity,
   verifyCompany,
-  type CompanyProfile,
-  type OpportunityRecord,
 } from "../services/workflow";
 import {
   downloadAlumniGraduationProof,
@@ -21,51 +21,24 @@ import {
 import "./WorkflowPages.css";
 
 export default function IpcDashboardPage() {
-  const [companies, setCompanies] = useState<CompanyProfile[]>([]);
-  const [opportunities, setOpportunities] = useState<OpportunityRecord[]>([]);
-  const [alumniProfiles, setAlumniProfiles] = useState<AlumniProfile[]>([]);
+  const companyQueue = usePagedRequest(getPendingCompanies);
+  const opportunityQueue = usePagedRequest(getPendingOpportunities);
+  const alumniQueue = usePagedRequest(getPendingAlumniVerifications);
+  const companies = companyQueue.data?.results ?? [];
+  const opportunities = opportunityQueue.data?.results ?? [];
+  const alumniProfiles = alumniQueue.data?.results ?? [];
   const [companyReasons, setCompanyReasons] = useState<Record<number, string>>({});
   const [opportunityReasons, setOpportunityReasons] = useState<Record<number, string>>({});
   const [alumniReasons, setAlumniReasons] = useState<Record<number, string>>({});
-  const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const loadQueues = useCallback(async () => {
-    try {
-      const [pendingCompanies, pendingOpportunities, pendingAlumni] = await Promise.all([
-        getPendingCompanies(),
-        getPendingOpportunities(),
-        getPendingAlumniVerifications(),
-      ]);
-      setCompanies(pendingCompanies);
-      setOpportunities(pendingOpportunities);
-      setAlumniProfiles(pendingAlumni.results);
-      setError("");
-    } catch (err) {
-      setError(getApiErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  async function refreshQueues() {
-    setLoading(true);
-    await loadQueues();
+  function refreshQueues() {
+    companyQueue.reload();
+    opportunityQueue.reload();
+    alumniQueue.reload();
   }
-
-  useEffect(() => {
-    let active = true;
-    queueMicrotask(() => {
-      if (active) {
-        void loadQueues();
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [loadQueues]);
 
   async function performAction(
     key: string,
@@ -78,7 +51,7 @@ export default function IpcDashboardPage() {
     try {
       await action();
       setNotice(message);
-      await loadQueues();
+      refreshQueues();
     } catch (err) {
       setError(getApiErrorMessage(err));
     } finally {
@@ -106,10 +79,6 @@ export default function IpcDashboardPage() {
     }
   }
 
-  if (loading) {
-    return <div className="workflow-state">Loading IPC approval queues...</div>;
-  }
-
   return (
     <section className="workflow-page">
       <header className="workflow-header">
@@ -118,22 +87,22 @@ export default function IpcDashboardPage() {
           <h1>Approval dashboard</h1>
           <p className="workflow-subtitle">Verify companies and review job or internship submissions.</p>
         </div>
-        <button className="workflow-button secondary" onClick={() => void refreshQueues()}>Refresh queues</button>
+        <button className="workflow-button secondary" onClick={refreshQueues}>Refresh queues</button>
       </header>
 
       {error && <div className="workflow-alert error" role="alert">{error}</div>}
       {notice && <div className="workflow-alert success" role="status">{notice}</div>}
 
       <div className="workflow-stat-grid">
-        <div className="workflow-stat"><span>Companies awaiting verification</span><strong>{companies.length}</strong></div>
-        <div className="workflow-stat"><span>Opportunities awaiting approval</span><strong>{opportunities.length}</strong></div>
+        <div className="workflow-stat"><span>Companies awaiting verification</span><strong>{companyQueue.data?.count ?? "?"}</strong></div>
+        <div className="workflow-stat"><span>Opportunities awaiting approval</span><strong>{opportunityQueue.data?.count ?? "?"}</strong></div>
       </div>
 
       <section className="workflow-panel">
         <div className="workflow-panel-heading">
           <div><h2>Company verification</h2><p>Review company details before recruiters can submit opportunities.</p></div>
         </div>
-        {companies.length === 0 ? (
+        {companyQueue.error ? <p className="workflow-alert error" role="alert">{companyQueue.error}</p> : companyQueue.loading ? <p role="status">Loading?</p> : companies.length === 0 ? (
           <div className="workflow-empty">No companies are waiting for verification.</div>
         ) : (
           <div className="workflow-list">
@@ -169,14 +138,15 @@ export default function IpcDashboardPage() {
             ))}
           </div>
         )}
+        <PageControls label="Company verification pages" page={companyQueue.page} previous={Boolean(companyQueue.data?.previous)} next={Boolean(companyQueue.data?.next)} disabled={companyQueue.loading || busyKey !== ""} onChange={companyQueue.setPage} />
       </section>
 
       <section className="workflow-panel">
         <div className="workflow-panel-heading">
           <div><h2>Alumni verification</h2><p>Review graduation evidence before alumni become visible in the student referral directory.</p></div>
-          <span className="workflow-status pending">{alumniProfiles.length} PENDING</span>
+          <span className="workflow-status pending">{alumniQueue.data?.count ?? "?"} PENDING</span>
         </div>
-        {alumniProfiles.length === 0 ? (
+        {alumniQueue.error ? <p className="workflow-alert error" role="alert">{alumniQueue.error}</p> : alumniQueue.loading ? <p role="status">Loading?</p> : alumniProfiles.length === 0 ? (
           <div className="workflow-empty">No alumni profiles are awaiting verification.</div>
         ) : (
           <div className="workflow-list">
@@ -220,13 +190,14 @@ export default function IpcDashboardPage() {
             ))}
           </div>
         )}
+        <PageControls label="Alumni verification pages" page={alumniQueue.page} previous={Boolean(alumniQueue.data?.previous)} next={Boolean(alumniQueue.data?.next)} disabled={alumniQueue.loading || busyKey !== ""} onChange={alumniQueue.setPage} />
       </section>
 
       <section className="workflow-panel">
         <div className="workflow-panel-heading">
           <div><h2>Opportunity approval</h2><p>Only submissions from verified companies can be published.</p></div>
         </div>
-        {opportunities.length === 0 ? (
+        {opportunityQueue.error ? <p className="workflow-alert error" role="alert">{opportunityQueue.error}</p> : opportunityQueue.loading ? <p role="status">Loading?</p> : opportunities.length === 0 ? (
           <div className="workflow-empty">No opportunities are waiting for approval.</div>
         ) : (
           <div className="workflow-list">
@@ -263,6 +234,7 @@ export default function IpcDashboardPage() {
             ))}
           </div>
         )}
+        <PageControls label="Opportunity approval pages" page={opportunityQueue.page} previous={Boolean(opportunityQueue.data?.previous)} next={Boolean(opportunityQueue.data?.next)} disabled={opportunityQueue.loading || busyKey !== ""} onChange={opportunityQueue.setPage} />
       </section>
     </section>
   );
