@@ -1,0 +1,44 @@
+name: Opportunity Radar
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: radar-sync
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main' && vars.RADAR_SCHEDULE_ENABLED == 'yes' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Refresh jobs and deliver alerts
+        env:
+          DATABASE_URL: ${{ secrets.RADAR_DATABASE_URL }}
+          FRONTEND_BASE_URL: ${{ vars.RADAR_SITE_URL }}
+          RADAR_AUTHORIZED_2027_RSS: ${{ vars.RADAR_AUTHORIZED_2027_RSS }}
+          EMAIL_BACKEND: django.core.mail.backends.smtp.EmailBackend
+          EMAIL_HOST: smtp-relay.brevo.com
+          EMAIL_PORT: '587'
+          EMAIL_USE_TLS: 'true'
+          EMAIL_HOST_USER: ${{ secrets.RADAR_SMTP_USER }}
+          EMAIL_HOST_PASSWORD: ${{ secrets.RADAR_SMTP_PASSWORD }}
+          DEFAULT_FROM_EMAIL: ${{ secrets.RADAR_FROM_EMAIL }}
+        run: |
+          test -n "$DATABASE_URL" && test -n "$FRONTEND_BASE_URL" || exit 1
+          test -n "$EMAIL_HOST_USER" && test -n "$EMAIL_HOST_PASSWORD" && test -n "$DEFAULT_FROM_EMAIL" || exit 1
+          export DJANGO_SECRET_KEY="$(openssl rand -hex 40)"
+          python manage.py radar_tick

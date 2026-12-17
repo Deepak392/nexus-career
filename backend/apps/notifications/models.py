@@ -4,6 +4,7 @@ from django.db import models
 
 class Notification(models.Model):
     class NotificationType(models.TextChoices):
+        RADAR = "RADAR", "Opportunity Radar"
         APPLICATION_SUBMITTED = "APPLICATION_SUBMITTED", "Application submitted"
         APPLICATION_STATUS_UPDATED = "APPLICATION_STATUS_UPDATED", "Application status updated"
         APPLICATION_STATUS_CHANGED = "APPLICATION_STATUS_CHANGED", "Application status changed"

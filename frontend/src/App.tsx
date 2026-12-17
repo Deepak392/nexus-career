@@ -23,6 +23,8 @@ import SavedOpportunitiesPage from "./pages/SavedOpportunitiesPage";
 import SettingsPage from "./pages/SettingsPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
 
+import RadarPage from "./pages/RadarPage";
+
 const router = createBrowserRouter([
   {
     element: <Layout />,
@@ -36,6 +38,7 @@ const router = createBrowserRouter([
       { path: "/register", element: <RegisterPage /> },
       { path: "/register/:role", element: <RegisterPage /> },
       ...opportunityRoutes,
+      { path: "/radar", element: <RequireRole allowedRoles={["STUDENT", "IPC_ADMIN"]}><RadarPage /></RequireRole> },
       {
         path: "/recruiter",
         element: <RequireRole allowedRoles={["RECRUITER"]}><RecruiterDashboardPage /></RequireRole>,
