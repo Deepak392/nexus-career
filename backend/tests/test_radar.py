@@ -139,3 +139,47 @@ def test_source_warnings_and_stale_badges():
     assert not assess({"notes": ["Check deadline and time zone: ASAP"]})["expired"]
     assert assess({"batch_warning": "2028 only"})["blocked"]
     assert assess({"link_check": {"state": "active", "at": stale}})["state"] == "stale"
+
+@pytest.mark.parametrize("mode,label", [("ROLLING", "Rolling applications"),
+                                        ("UNDISCLOSED", "Deadline not disclosed")])
+def test_open_ended_lifecycle(draft, mode, label):
+    from apps.opportunities import radar_verification as checks
+    path, data = draft
+    ipc, student = client("IPC_ADMIN"), client()
+    for invalid in [dict(deadline=None), dict(deadline_type=mode), dict(deadline_type="OTHER")]:
+        assert ipc.post(path, data | invalid, format="json").status_code == 400
+    data.update(deadline_type=mode, deadline=None)
+    assert ipc.post(path, data, format="json").status_code == 200
+    item, = student.get(BASE).data["items"]
+    assert item["deadline_type"] == mode and item["deadline"] is None
+    assert label in Notification.objects.get().message
+    student.post(BASE, {"action": "preferences", "digest": True}, format="json")
+    radar.notify(radar.active(), digest=True)
+    assert label in mail.outbox[0].body
+    assert not Notification.objects.filter(title="Closing soon").exists()
+    target, = checks.targets()
+    assert target["published"] and target["url"] == data["apply_url"]
+    assert checks.record([dict(target, state="unknown")]) == 1
+    assert radar.active().exists()
+    assert checks.record([dict(target, state="closed")]) == 1
+    assert not student.get(BASE).data["items"]
+    assert not checks.targets()
+    assert checks.record([dict(target, state="active")]) == 0
+    item, = ipc.get(BASE).data["items"]
+    assert item["status"] == "CLOSED" and item["verification"]["state"] == "closed"
+
+
+def test_published_pages_and_expiry(draft, monkeypatch):
+    from apps.opportunities import radar_verification as checks
+    path, data = draft
+    ipc = client("IPC_ADMIN")
+    assert ipc.post(path, data, format="json").status_code == 200
+    monkeypatch.setattr(checks, "LIMIT", 1)
+    other = radar.RadarListing.objects.create(title="Another", source="https://offcampusjobs4u.com/other/",
+                                             suggestions={"url": "https://stripe.com/other"})
+    first, = checks.targets()
+    second, = checks.targets(first["id"])
+    assert second["id"] == other.pk and not checks.targets(second["id"])
+    radar.active().update(deadline=timezone.now() - timedelta(seconds=1))
+    assert checks.targets() == [second]
+    assert radar.RadarListing.objects.get(pk=first["id"]).status == "ARCHIVED"

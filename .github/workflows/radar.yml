@@ -16,7 +16,7 @@ jobs:
   refresh:
     if: github.repository == 'Deepak392/nexus-career' && github.ref == 'refs/heads/main' && vars.RADAR_SCHEDULE_ENABLED == 'yes' && github.event.repository.private == false
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,7 +31,8 @@ jobs:
           curl --fail-with-body --silent --show-error --max-time 55 --retry 2 --retry-delay 15 \
             -H "Authorization: Bearer $token" -X POST "$url" -o "$RUNNER_TEMP/radar.json"
           jq -e '{imported, pending} | select((.imported | type) == "number" and (.pending | type) == "number")' "$RUNNER_TEMP/radar.json"
-      - name: Check pending employer pages without applying
+      - name: Recheck drafts and published jobs even if the feed is unavailable
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           endpoint=https://nexus-career-backend.vercel.app/api/v1/radar/scheduled/
@@ -42,13 +43,19 @@ jobs:
             echo "::add-mask::$token"
             curl -fsS --max-time 45 -H "Authorization: Bearer $token" -X POST "$@"
           }
-          request "$endpoint?action=targets" -o "$RUNNER_TEMP/targets.json"
-          jq -e 'type == "array"' "$RUNNER_TEMP/targets.json"
-          if jq -e 'length > 0' "$RUNNER_TEMP/targets.json"; then
-            npm install --prefix "$RUNNER_TEMP" --ignore-scripts playwright-core@1.56.1
-            cp scripts/radar-check.mjs "$RUNNER_TEMP/"
+          after=0
+          while true; do
+            request "$endpoint?action=targets&after=$after" -o "$RUNNER_TEMP/targets.json"
+            jq -e 'type == "array"' "$RUNNER_TEMP/targets.json" >/dev/null
+            if jq -e 'length == 0' "$RUNNER_TEMP/targets.json" >/dev/null; then break; fi
+            if [ "$after" = 0 ]; then
+              npm install --prefix "$RUNNER_TEMP" --ignore-scripts playwright-core@1.56.1
+              cp scripts/radar-check.mjs "$RUNNER_TEMP/"
+            fi
+            after=$(jq -er --argjson prev "$after" '.[-1].id | select(type == "number" and . > $prev)' "$RUNNER_TEMP/targets.json")
             env -i PATH="$PATH" HOME="$HOME" node "$RUNNER_TEMP/radar-check.mjs" \
               "$RUNNER_TEMP/targets.json" "$RUNNER_TEMP/results.json"
             request "$endpoint?action=report" -H "Content-Type: application/json" \
-              --data-binary "@$RUNNER_TEMP/results.json"
-          fi
+              --data-binary "@$RUNNER_TEMP/results.json" -o "$RUNNER_TEMP/report.json"
+            jq -e 'select((.updated | type) == "number")' "$RUNNER_TEMP/report.json"
+          done

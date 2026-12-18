@@ -45,7 +45,8 @@ def test_scheduler_scope_and_deduplication(client, monkeypatch):
     headers = {"HTTP_AUTHORIZATION": "Bearer " + token, "content_type": "application/json"}
     assert client.post(path + "?action=targets").status_code == 403
     target, = client.post(path + "?action=targets", {}, **headers).json()
-    assert target == {"id": job.pk, "url": job.suggestions["url"]}
+    assert target == {"id": job.pk, "url": job.suggestions["url"], "published": False}
+    assert client.post(path + "?action=targets&after=bad", {}, **headers).status_code == 400
     assert client.post(path + "?action=report", [dict(target, state="approve")], **headers).status_code == 400
     assert client.post(path + "?action=report", [dict(target, state="active")], **headers).json() == {"updated": 1}
     job.refresh_from_db()

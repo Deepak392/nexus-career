@@ -29,6 +29,10 @@ test("distinguish application, batch, expired and inconclusive pages", () => {
     classify(200, "The page you are looking for doesn't exist.", false),
     "missing",
   );
+  assert.equal(
+    classify(200, text + "Apply until the position has been filled.", true),
+    "active",
+  );
   assert.equal(classify(410, "", false), "closed");
   assert.equal(classify(404, "", false), "missing");
   for (const status of [403, 429, 500])
