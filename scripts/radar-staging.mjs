@@ -77,7 +77,7 @@ try {
   async function setSkills(skills) {
     await late.goto('http://localhost:5173/profile');
     await late.getByText(/Your university has verified/).waitFor();
-    await late.getByLabel('Skills (comma-separated)', {exact:true}).fill(skills);
+    await late.getByRole('textbox', {name:/^Skills \(comma-separated\)/}).fill(skills);
     await late.getByRole('button',{name:'Save profile'}).click();
     await late.getByText('Your student profile has been saved.').waitFor();
   }
