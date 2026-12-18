@@ -1,10 +1,12 @@
 """Accept only the public repository's main-branch Radar workflow."""
+import json
+
 import jwt
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from . import radar
+from . import radar, radar_verification
 
 ISSUER = "https://token.actions.githubusercontent.com"
 KEYS = jwt.PyJWKClient(ISSUER + "/.well-known/jwks", timeout=5)
@@ -42,7 +44,16 @@ def scheduled_import(request):
         return JsonResponse({"detail": "Workflow identity required."}, status=403)
     if not radar.enabled():
         return JsonResponse({"detail": "Imports are paused."}, status=409)
-    # No client-supplied feed, job data, publication or outbound alerts.
+    action = request.GET.get("action", "sync")
+    if action == "targets":
+        return JsonResponse(radar_verification.targets(), safe=False)
+    if action == "report":
+        try:
+            return JsonResponse({"updated": radar_verification.record(json.loads(request.body))})
+        except ValueError:
+            return JsonResponse({"detail": "Invalid link report."}, status=400)
+    if action != "sync":
+        return JsonResponse({"detail": "Unknown action."}, status=400)
     try:
         count = radar.sync()
     except Exception:

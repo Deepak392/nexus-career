@@ -9,7 +9,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import radar
+from . import radar, radar_verification
 from .models import RadarListing, RadarPreference, RadarSync
 from .serializers import RecruiterOpportunitySerializer
 
@@ -69,7 +69,8 @@ class RadarView(APIView):
             items = Review(rows, many=True).data
             for item, job in zip(items, rows):
                 if job.status == "PENDING":
-                    item["suggestions"] = job.suggestions
+                    item["suggestions"] = {k: v for k, v in job.suggestions.items() if k != "link_check"}
+                    item["verification"] = radar_verification.assess(job.suggestions)
             return Response(dict(items=items, history=list(history), enabled=radar.enabled()))
         profile = getattr(request.user, "student_profile", None)
         pref = RadarPreference.objects.filter(student=request.user).first()
@@ -116,6 +117,8 @@ class RadarView(APIView):
                     raise serializers.ValidationError("Confirm the employer link and all eligibility rules.")
                 review = Review(job, data=request.data)
                 review.is_valid(raise_exception=True)
+                if radar_verification.assess(job.suggestions, review.validated_data["apply_url"])["blocked"]:
+                    raise serializers.ValidationError("Resolve the employer link, deadline or batch warning before approval.")
                 try:
                     review.save(status="PUBLISHED", reviewed_by=request.user, reviewed_at=timezone.now())
                 except IntegrityError:

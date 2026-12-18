@@ -38,6 +38,18 @@ def test_scheduler_scope_and_deduplication(client, monkeypatch):
     assert not radar.RadarListing.objects.exists()
     assert post().json() == {"imported": 1, "pending": 1}
     assert post(event_name="workflow_dispatch").json() == {"imported": 0, "pending": 1}
+    job = radar.RadarListing.objects.get()
+    job.suggestions = {"url": "https://stripe.com/careers/listing/example/1"}
+    job.save()
+    token = jwt.encode(claims, key, algorithm="RS256", headers={"kid": "fixture"})
+    headers = {"HTTP_AUTHORIZATION": "Bearer " + token, "content_type": "application/json"}
+    assert client.post(path + "?action=targets").status_code == 403
+    target, = client.post(path + "?action=targets", {}, **headers).json()
+    assert target == {"id": job.pk, "url": job.suggestions["url"]}
+    assert client.post(path + "?action=report", [dict(target, state="approve")], **headers).status_code == 400
+    assert client.post(path + "?action=report", [dict(target, state="active")], **headers).json() == {"updated": 1}
+    job.refresh_from_db()
+    assert job.status == "PENDING"
     assert not Notification.objects.exists()
     monkeypatch.setenv("RADAR_LIVE_IMPORTS", "no")
     assert post().status_code == 409
