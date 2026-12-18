@@ -65,7 +65,8 @@ jobs:
         run: |
           npm ci --prefix frontend
           npm install --prefix "$RUNNER_TEMP" --ignore-scripts playwright-core@1.56.1
-          cp scripts/radar-staging.mjs "$RUNNER_TEMP/"
+          cp scripts/radar-staging.mjs scripts/radar-check*.mjs "$RUNNER_TEMP/"
+          node --test "$RUNNER_TEMP/radar-check.test.mjs"
           export RADAR_TEST_PASSWORD="$(openssl rand -hex 24)"
           docker compose exec -T -e RADAR_TEST_PASSWORD="$RADAR_TEST_PASSWORD" backend python manage.py shell < scripts/radar-staging.py
           VITE_API_BASE_URL=http://localhost:8000/api/v1 npm run dev --prefix frontend -- --host localhost --port 5173 --strictPort &

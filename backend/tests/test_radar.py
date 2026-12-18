@@ -109,3 +109,33 @@ def test_bad_review_rejection_and_outage(draft, monkeypatch):
     assert ipc.post(BASE, {"action": "sync"}).status_code == 502
     assert radar.RadarListing.objects.get().status == "REJECTED"
     assert not Notification.objects.exists()
+
+@pytest.mark.parametrize("state", ["closed", "missing", "mismatch"])
+def test_link_report_and_publication_guard(draft, state):
+    from apps.opportunities import radar_verification as checks
+    path, data = draft
+    ipc = client("IPC_ADMIN")
+    job = radar.RadarListing.objects.get()
+    job.suggestions = {"url": data["apply_url"]}
+    job.save()
+    target, = checks.targets()
+    assert checks.record([dict(target, state=state, url="https://example.org/old")]) == 0
+    assert checks.record([dict(target, state=state)]) == 1
+    checks.record([dict(target, state="unknown")])
+    result = ipc.get(BASE).json()["items"][0]["verification"]
+    assert result["state"] == state and result["blocked"]
+    assert ipc.post(path, data, format="json").status_code == 400
+    assert not Notification.objects.exists()
+    assert checks.record([dict(target, state="active")]) == 1
+    assert ipc.post(path, data, format="json").status_code == 200
+    assert checks.record([dict(target, state="closed")]) == 0
+
+
+def test_source_warnings_and_stale_badges():
+    from apps.opportunities.radar_verification import assess
+    stale = (timezone.now() - timedelta(hours=13)).isoformat()
+    assert assess({"deadline": stale})["blocked"]
+    assert assess({"notes": ["Check deadline and time zone: 28 November 2020 (per notice)"]})["expired"]
+    assert not assess({"notes": ["Check deadline and time zone: ASAP"]})["expired"]
+    assert assess({"batch_warning": "2028 only"})["blocked"]
+    assert assess({"link_check": {"state": "active", "at": stale}})["state"] == "stale"

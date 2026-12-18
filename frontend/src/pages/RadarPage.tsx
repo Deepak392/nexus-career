@@ -4,7 +4,23 @@ import { useAuth } from "../context/AuthContext";
 import { authenticatedRequest, getApiErrorMessage } from "../services/auth";
 import "./RadarPage.css";
 
+const linkLabels = {
+  active: "Apply link found",
+  closed: "Job closed",
+  missing: "Page missing",
+  unknown: "Link inconclusive",
+  stale: "Recheck needed",
+  mismatch: "Employer batch conflict",
+  unchecked: "Link unchecked",
+};
 type Job = {
+  verification?: {
+    state: keyof typeof linkLabels;
+    checked_at: string | null;
+    expired: boolean;
+    mismatch: boolean;
+    blocked: boolean;
+  };
   suggestions?: Partial<
     Record<
       | "title"
@@ -85,7 +101,13 @@ function Draft({ job, send }: { job: Job; send: Send }) {
   const s = job.suggestions ?? {};
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [verified, setVerified] = useState("");
-  const version = JSON.stringify([s, edits]);
+  const v = job.verification;
+  const changed =
+    edits.url !== undefined &&
+    edits.url.trim().split(/[?#]/)[0] !== (s.url ?? "").split(/[?#]/)[0];
+  const state = changed ? "unchecked" : (v?.state ?? "unchecked");
+  const blocked = v?.blocked && (!changed || v.expired || v.mismatch);
+  const version = JSON.stringify([s, edits, v]);
   function field(name: string, suggestion = "") {
     return {
       name,
@@ -100,6 +122,32 @@ function Draft({ job, send }: { job: Job; send: Send }) {
   }
   return (
     <form onSubmit={(e) => review(e, job, send)}>
+      <div className="radar-checks" aria-live="polite">
+        <span
+          data-tone={
+            state === "active"
+              ? "good"
+              : ["closed", "missing", "mismatch"].includes(state)
+                ? "bad"
+                : "review"
+          }
+        >
+          {changed ? "Edited link · verify manually" : linkLabels[state]}
+        </span>
+        {v?.expired && <span data-tone="bad">Deadline passed</span>}
+        {v?.mismatch && <span data-tone="bad">Batch mismatch · 2027</span>}
+        {!changed && v?.checked_at && (
+          <small>Link checked {new Date(v.checked_at).toLocaleString()}</small>
+        )}
+        {blocked && (
+          <strong>
+            Approval blocked.{" "}
+            {v?.expired || v?.mismatch
+              ? "Reject this draft if it is ineligible for 2027."
+              : "Provide a working employer link or reject this draft."}
+          </strong>
+        )}
+      </div>
       {Object.keys(s).length > 0 && (
         <div className="radar-source">
           <strong>Suggested from the source</strong>
@@ -193,13 +241,16 @@ function Draft({ job, send }: { job: Job; send: Send }) {
         <input
           type="checkbox"
           required
+          disabled={blocked}
           checked={verified === version}
           onChange={(e) => setVerified(e.target.checked ? version : "")}
         />{" "}
         I verified the employer link, deadline and all requirements for 2027
         graduates.
       </label>
-      <button className="student-primary-button">Approve and notify</button>
+      <button disabled={blocked} className="student-primary-button">
+        Approve and notify
+      </button>
     </form>
   );
 }

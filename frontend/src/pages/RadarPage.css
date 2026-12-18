@@ -95,3 +95,30 @@
   padding: 6px 0;
   text-decoration: underline;
 }
+.radar-checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin-block: 1rem;
+}
+.radar-checks span {
+  border-radius: 999px;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.82rem;
+  font-weight: 650;
+  background: #fff1cb;
+  color: #794600;
+}
+.radar-checks [data-tone="bad"] {
+  background: #ffe4e5;
+  color: #942432;
+}
+.radar-checks [data-tone="good"] {
+  background: #dcf7eb;
+  color: #075b45;
+}
+.radar-checks strong {
+  flex-basis: 100%;
+  font-size: 0.9rem;
+}
