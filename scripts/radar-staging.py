@@ -16,5 +16,8 @@ StudentProfile.objects.create(user=user, graduation_year=2027, department="CSE",
                               academic_verified_at=timezone.now(), cgpa=8, skills=["Python"])
 rss = b"""<rss><channel><item><title>Synthetic 2027 internship</title>
 <link>https://offcampusjobs4u.com/synthetic-stage/</link></item></channel></rss>"""
-with patch.object(radar, "enabled", return_value=True), patch.object(radar, "fetch", return_value=rss):
+details = b"""[{"link":"https://offcampusjobs4u.com/synthetic-stage/","content":{"rendered":
+"<table><tr><th>Company</th><td>Example</td></tr><tr><th>Job Role</th><td>Test Intern</td></tr><tr><th>Job Location</th><td>Remote</td></tr></table><a href='https://careers.example.org/apply'>Apply now</a>"}}]"""
+with (patch.object(radar, "enabled", return_value=True), patch.object(radar, "fetch", return_value=rss),
+      patch.object(radar, "request_bytes", return_value=details)):
     assert radar.sync() == 1 and radar.sync() == 0

@@ -78,3 +78,20 @@
 .radar :disabled {
   opacity: 0.7;
 }
+.radar-source {
+  padding: 14px 18px;
+  margin: 12px 0 20px;
+  border-inline-start: 3px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 8px;
+  font-size: 0.92rem;
+}
+.radar-source ul {
+  margin: 6px 0;
+  padding-inline-start: 20px;
+}
+.radar-source [role="alert"] {
+  display: block;
+  padding: 6px 0;
+  text-decoration: underline;
+}

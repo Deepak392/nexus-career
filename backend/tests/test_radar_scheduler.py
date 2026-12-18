@@ -13,6 +13,7 @@ from config.radar_deploy import migrate_radar
 @pytest.mark.django_db
 def test_scheduler_scope_and_deduplication(client, monkeypatch):
     migrate_radar()
+    monkeypatch.setattr(radar, "request_bytes", lambda path, limit: b"[]")
     migrate_radar()
     monkeypatch.setenv("RADAR_LIVE_IMPORTS", "yes")
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)

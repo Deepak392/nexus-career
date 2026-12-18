@@ -3,6 +3,7 @@ from django.db import models
 
 
 class RadarListing(models.Model):
+    suggestions = models.JSONField(default=dict, editable=False)
     source = models.URLField(unique=True, max_length=500)
     title = models.CharField(max_length=200)
     company = models.CharField(max_length=150, blank=True)
