@@ -19,6 +19,13 @@ def main():
 
     execute_from_command_line(sys.argv)
 
+    # Vercel invokes collectstatic while building each Django project.
+    if (sys.argv[1:2] == ["collectstatic"] and os.getenv("VERCEL") == "1"
+            and os.getenv("VERCEL_ENV") == "production"
+            and os.getenv("VERCEL_GIT_COMMIT_REF") == "main"):
+        from config.radar_deploy import migrate_radar
+        migrate_radar()
+
 
 if __name__ == "__main__":
     main()

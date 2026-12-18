@@ -103,3 +103,5 @@ class Opportunity(models.Model):
 
     def __str__(self):
         return f"{self.title} - {self.company.name}"
+
+from .radar_models import RadarListing, RadarPreference, RadarSync  # noqa: E402, F401

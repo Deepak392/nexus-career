@@ -12,6 +12,7 @@ import {
   LayoutGrid,
   LogOut,
   Menu,
+  Radar,
   Send,
   Settings,
   UserRound,
@@ -26,8 +27,10 @@ import "./Layout.css";
 type Entry = [string, string, LucideIcon];
 const jobs: Entry = ["/opportunities", "Opportunities", BriefcaseBusiness];
 const notices: Entry = ["/notifications", "Notifications", Bell];
+const radar: Entry = ["/radar", "Opportunity Radar", Radar];
 const menus: Record<string, Entry[]> = {
   STUDENT: [
+    radar,
     jobs,
     ["/applications", "Applications", FileText],
     ["/alumni/network", "Alumni network", UsersRound],
@@ -46,7 +49,7 @@ const menus: Record<string, Entry[]> = {
     ["/recruiter/applications", "Applicants", UsersRound],
     jobs,
   ],
-  IPC_ADMIN: [["/ipc", "Approval queues", ClipboardCheck], jobs],
+  IPC_ADMIN: [["/ipc", "Approval queues", ClipboardCheck], radar, jobs],
   SYSTEM_ADMIN: [jobs],
 };
 const roleLabels: Record<string, string> = {

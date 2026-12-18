@@ -1,5 +1,7 @@
 from django.urls import include, path
 from api.v1.health import HealthView
+from apps.opportunities.radar_views import RadarView
+from apps.opportunities.scheduler import scheduled_import
 
 from rest_framework_simplejwt.views import TokenRefreshView
 from api.core.throttles import LoginView
@@ -16,6 +18,9 @@ from apps.accounts.views import (
 
 
 urlpatterns = [
+    path('radar/scheduled/', scheduled_import),
+    path('radar/', RadarView.as_view()),
+    path('radar/<int:pk>/', RadarView.as_view()),
     # Health check route (Isha F3)
     path("health/", HealthView.as_view(), name="health"),
 

@@ -56,6 +56,23 @@ jobs:
       - name: Apply migrations
         run: docker compose exec -T backend python manage.py migrate
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Isolated staging - Opportunity Radar browser smoke test
+        timeout-minutes: 5
+        run: |
+          npm ci --prefix frontend
+          npm install --prefix "$RUNNER_TEMP" --ignore-scripts playwright-core@1.56.1
+          cp scripts/radar-staging.mjs "$RUNNER_TEMP/"
+          export RADAR_TEST_PASSWORD="$(openssl rand -hex 24)"
+          docker compose exec -T -e RADAR_TEST_PASSWORD="$RADAR_TEST_PASSWORD" backend python manage.py shell < scripts/radar-staging.py
+          VITE_API_BASE_URL=http://localhost:8000/api/v1 npm run dev --prefix frontend -- --host localhost --port 5173 --strictPort &
+          trap 'kill "$!" || true' EXIT
+          curl -fsS --retry 12 --retry-connrefused --retry-delay 1 http://localhost:5173/ >/dev/null
+          node "$RUNNER_TEMP/radar-staging.mjs"
+
       - name: Run backend tests
         run: docker compose exec -T backend python -m pytest
 

@@ -1,0 +1,29 @@
+name: Opportunity Radar
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+
+concurrency:
+  group: radar-sync
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.repository == 'Deepak392/nexus-career' && github.ref == 'refs/heads/main' && vars.RADAR_SCHEDULE_ENABLED == 'yes' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Import 2027 drafts using a short-lived GitHub identity
+        run: |
+          set -euo pipefail
+          url=https://nexus-career-backend.vercel.app/api/v1/radar/scheduled/
+          token=$(curl -fsS --max-time 15 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=nexus-career-radar" | jq -er '.value')
+          echo "::add-mask::$token"
+          curl --fail-with-body --silent --show-error --max-time 55 --retry 2 --retry-delay 15 \
+            -H "Authorization: Bearer $token" -X POST "$url" -o "$RUNNER_TEMP/radar.json"
+          jq -e '{imported, pending} | select((.imported | type) == "number" and (.pending | type) == "number")' "$RUNNER_TEMP/radar.json"

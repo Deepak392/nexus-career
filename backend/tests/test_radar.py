@@ -1,0 +1,110 @@
+from datetime import timedelta
+
+import pytest
+from django.core import mail
+from django.core.management import call_command
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from apps.accounts.models import User
+from apps.notifications.models import Notification
+from apps.opportunities import radar
+from apps.students.models import StudentProfile
+
+pytestmark = pytest.mark.django_db
+RSS = b"""<rss><channel>
+<item><title>Example internship</title><category>2027 Batch</category>
+<link>https://offcampusjobs4u.com/synthetic/?tracking=1</link></item>
+<item><title>2027 duplicate</title><link>https://offcampusjobs4u.com/synthetic</link></item>
+<item><title>2026 job</title><link>https://offcampusjobs4u.com/wrong/</link></item>
+<item><title>2027 job</title><link>https://other.example.com/</link></item>
+</channel></rss>"""
+BASE = "/api/v1/radar/"
+
+
+def client(role="STUDENT", year=2027, cgpa=8, verified=True):
+    name = f"user{User.objects.count()}"
+    user = User.objects.create(username=name, email=f"{name}@example.invalid", role=role, is_verified=verified)
+    if role == "STUDENT":
+        StudentProfile.objects.create(user=user, graduation_year=year, department="CSE", degree_programme="BTech",
+                                      academic_verified_at=timezone.now(), skills=["Python"], cgpa=cgpa)
+    api = APIClient()
+    api.force_authenticate(user)
+    return api
+
+
+@pytest.fixture
+def draft(monkeypatch):
+    monkeypatch.setenv("RADAR_LIVE_IMPORTS", "yes")
+    monkeypatch.setattr(radar, "fetch", lambda: RSS)
+    assert radar.sync() == 1
+    assert radar.sync() == 0
+    job = radar.RadarListing.objects.get()
+    assert job.status == "PENDING" and job.kind == "INTERNSHIP"
+    return f"{BASE}{job.pk}/", dict(
+        title="Test internship", company="Example", action="approve", confirmed=True,
+        location="Remote", apply_url="https://careers.example.org/apply",
+        deadline=(timezone.now() + timedelta(days=5)).isoformat(),
+        eligibility_criteria=dict(graduation_years=[2027], minimum_cgpa=7, required_skills=["python"],
+                                  departments=["CSE"], degree_programmes=["BTech"]),
+    )
+
+
+def test_live_by_default_with_explicit_pause(monkeypatch):
+    monkeypatch.delenv("RADAR_LIVE_IMPORTS", raising=False)
+    assert radar.enabled()
+    monkeypatch.setenv("RADAR_LIVE_IMPORTS", "no")
+    monkeypatch.setattr(radar, "fetch", lambda: pytest.fail("Unexpected network request"))
+    assert client("IPC_ADMIN").post(BASE, {"action": "sync"}).status_code == 409
+    assert client("RECRUITER").get(BASE).status_code == 403
+    assert client(verified=False).get(BASE).status_code == 403
+    for bad in [b"<!DOCTYPE rss><rss/>", b"<html/>", b"x" * (radar.LIMIT + 1)]:
+        with pytest.raises(ValueError):
+            list(radar.parse(bad))
+
+
+def test_review_alerts_and_digest(draft):
+    url, approval = draft
+    ipc, student = client("IPC_ADMIN"), client()
+    wrong, missing, low = client(year=2026), client(cgpa=None), client(cgpa=6)
+    assert not student.get(BASE).data["items"]
+    assert student.post(url, approval, format="json").status_code == 400
+    assert ipc.post(url, approval, format="json").status_code == 200
+    assert ipc.post(url, approval, format="json").status_code == 400
+    assert Notification.objects.count() == 1
+    assert student.get(BASE).data["items"][0]["eligible"]
+    assert missing.get(BASE).data["items"][0]["apply_url"] is None
+    assert not wrong.get(BASE).data["items"] and not low.get(BASE).data["items"]
+    assert student.post(BASE, {"action": "preferences", "digest": True}, format="json").status_code == 200
+    for _ in range(2):
+        radar.notify(radar.active(), digest=True)
+    assert len(mail.outbox) == 1 and mail.outbox[0].to == ["user1@example.invalid"]
+    assert Notification.objects.count() == 1
+    assert student.post(url, {"action": "save"}).status_code == 200
+    assert student.get(BASE).data["items"][0]["saved"]
+    radar.active().update(deadline=timezone.now() + timedelta(hours=20),
+                          reviewed_at=timezone.now() - timedelta(days=4))
+    Notification.objects.update(created_at=timezone.now() - timedelta(days=4))
+    for _ in range(2):
+        radar.notify(radar.active())
+    assert Notification.objects.count() == 2
+    student.post(url, {"action": "applied"})
+    assert student.get(BASE).data["items"][0]["applied"]
+    radar.active().update(deadline=timezone.now() - timedelta(seconds=5))
+    call_command("radar_tick")
+    assert radar.RadarListing.objects.get().status == "ARCHIVED"
+    assert not student.get(BASE).data["items"]
+
+
+def test_bad_review_rejection_and_outage(draft, monkeypatch):
+    url, data = draft
+    ipc = client("IPC_ADMIN")
+    for override in [dict(confirmed=False), dict(apply_url="http://localhost/"),
+                     dict(apply_url="https://127.0.0.1/"), dict(eligibility_criteria={"graduation_years": [2026]}),
+                     dict(deadline=timezone.now().isoformat())]:
+        assert ipc.post(url, data | override, format="json").status_code == 400
+    assert ipc.post(url, {"action": "reject"}).status_code == 200
+    monkeypatch.setattr(radar, "fetch", lambda: b"<html/>")
+    assert ipc.post(BASE, {"action": "sync"}).status_code == 502
+    assert radar.RadarListing.objects.get().status == "REJECTED"
+    assert not Notification.objects.exists()

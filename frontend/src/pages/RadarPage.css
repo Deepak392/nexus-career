@@ -1,0 +1,80 @@
+.radar fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 18px;
+}
+.radar .radar-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 18px;
+  background: linear-gradient(115deg, var(--accent-soft), var(--surface));
+}
+.radar-head svg {
+  flex: none;
+  color: var(--accent);
+}
+.radar .student-panel {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.radar h1,
+.radar h2 {
+  margin: 0.35rem 0;
+}
+.radar p {
+  color: var(--text-muted);
+  margin: 0.6rem 0;
+}
+.radar article > a {
+  display: block;
+  width: fit-content;
+  color: var(--accent);
+  margin: 0.8rem 0;
+}
+.radar-actions {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.radar-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 14px;
+}
+.radar-fields label {
+  display: grid;
+  gap: 4px;
+}
+.radar select,
+.radar-fields input {
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  padding: 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  min-width: 0;
+}
+.radar form button {
+  display: block;
+  margin: 1rem 0;
+}
+.radar input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+.radar label {
+  font-weight: 550;
+  font-size: 0.92rem;
+}
+.radar :disabled {
+  opacity: 0.7;
+}

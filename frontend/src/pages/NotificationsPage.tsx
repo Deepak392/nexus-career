@@ -92,6 +92,7 @@ export default function NotificationsPage() {
                 {!notification.read_at && <span className="student-status">Unread</span>}
               </div>
               <div className="student-actions">
+                {notification.notification_type === "RADAR" && <Link to="/radar">Open Opportunity Radar</Link>}
                 {notification.application_id && (
                   <Link to="/applications">View my application</Link>
                 )}

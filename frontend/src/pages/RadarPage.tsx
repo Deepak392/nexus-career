@@ -1,0 +1,362 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { ArrowUpRight, Radar } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
+import { authenticatedRequest, getApiErrorMessage } from "../services/auth";
+import "./RadarPage.css";
+
+type Job = {
+  id: number;
+  title: string;
+  kind: string;
+  company: string;
+  location: string;
+  status: string;
+  deadline: string | null;
+  source: string;
+  apply_url: string | null;
+  saved: boolean;
+  applied: boolean;
+  eligible: boolean | null;
+  reasons: string[];
+  eligibility_criteria: Record<string, string[] | number>;
+};
+type Data = {
+  items: Job[];
+  enabled: boolean;
+  alerts: boolean;
+  digest: boolean;
+  history: { created_at: string; success: boolean; imported: number }[];
+};
+type Send = (action: string, id?: number, fields?: object) => void;
+const due = (j: Job) =>
+  j.deadline ? new Date(j.deadline).toLocaleString() : "No deadline confirmed";
+
+function review(event: FormEvent<HTMLFormElement>, job: Job, send: Send) {
+  event.preventDefault();
+  const fields = new FormData(event.currentTarget);
+  const value = (name: string) => String(fields.get(name) ?? "").trim();
+  const rules: Record<string, number | number[] | string[]> = {
+    graduation_years: [2027],
+  };
+  for (const name of ["departments", "degree_programmes", "required_skills"]) {
+    if (value(name))
+      rules[name] = value(name)
+        .split(",")
+        .map((s) => s.trim());
+  }
+  if (value("cgpa")) rules.minimum_cgpa = Number(value("cgpa"));
+  send("approve", job.id, {
+    confirmed: true,
+    title: value("title"),
+    company: value("company"),
+    kind: value("kind"),
+    deadline: new Date(value("deadline")).toISOString(),
+    location: value("location"),
+    apply_url: value("url"),
+    eligibility_criteria: rules,
+  });
+}
+
+function Draft({ job, send }: { job: Job; send: Send }) {
+  return (
+    <form onSubmit={(e) => review(e, job, send)}>
+      <div className="radar-fields">
+        <label>
+          Role
+          <input required name="title" defaultValue={job.title} />
+        </label>
+        <label>
+          Employer
+          <input required name="company" />
+        </label>
+        <label>
+          Location or remote
+          <input required name="location" />
+        </label>
+        <label>
+          Type
+          <select name="kind" defaultValue={job.kind}>
+            <option value="JOB">Job</option>
+            <option value="INTERNSHIP">Internship</option>
+          </select>
+        </label>
+        <label>
+          Employer registration URL
+          <input type="url" required name="url" />
+        </label>
+        <label>
+          Deadline in your time zone
+          <input type="datetime-local" required name="deadline" />
+        </label>
+        <label>
+          Minimum CGPA
+          <input type="number" min="0" max="10" step="0.01" name="cgpa" />
+        </label>
+        <label>
+          Degree programmes
+          <input name="degree_programmes" placeholder="BTech, BSc" />
+        </label>
+        <label>
+          Departments
+          <input name="departments" placeholder="CSE, IT" />
+        </label>
+        <label>
+          Required skills
+          <input name="required_skills" placeholder="Python, SQL" />
+        </label>
+      </div>
+      <p>
+        Separate values with commas. Leave a criterion blank only if the
+        employer has no such requirement.
+      </p>
+      <label>
+        <input type="checkbox" required /> I verified the employer link,
+        deadline and all requirements for 2027 graduates.
+      </label>
+      <button className="student-primary-button">Approve and notify</button>
+    </form>
+  );
+}
+
+export default function RadarPage() {
+  const { user } = useAuth();
+  const ipc = user?.role === "IPC_ADMIN";
+  const [data, setData] = useState<Data>();
+  const [filter, setFilter] = useState("All");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    authenticatedRequest<Data>("/radar/")
+      .then((d) => {
+        if (active) setData(d);
+      })
+      .catch((e) => {
+        if (active) setError(getApiErrorMessage(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
+  async function send(action: string, id?: number, fields?: object) {
+    setBusy(true);
+    setError("");
+    try {
+      await authenticatedRequest(id ? "/radar/" + id + "/" : "/radar/", {
+        method: "POST",
+        body: JSON.stringify({ action, ...fields }),
+      });
+      setData(await authenticatedRequest<Data>("/radar/"));
+    } catch (e) {
+      setError(getApiErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const jobs = data?.items
+    .filter((j) => ipc || (j.deadline && Date.parse(j.deadline) > now))
+    .filter(
+      (j) =>
+        filter === "All" ||
+        (filter === "Saved" && j.saved) ||
+        (filter === "Applied" && j.applied) ||
+        (filter === "Matches" && j.eligible) ||
+        (filter === "Internships" && j.kind === "INTERNSHIP") ||
+        (filter === "Closing soon" &&
+          j.deadline &&
+          Date.parse(j.deadline) <= now + 172800000),
+    );
+  return (
+    <main className="student-page radar">
+      <header className="student-panel radar-head">
+        <Radar size={36} />
+        <div>
+          <span className="student-eyebrow">OFF CAMPUS · CLASS OF 2027</span>
+          <h1>Opportunity Radar</h1>
+          <p>
+            {ipc
+              ? "Check the original posting and verify employer details before publishing."
+              : "Discover off-campus roles reviewed by your placement office. Register directly with the employer."}
+          </p>
+          {!ipc && (
+            <a
+              href="https://offcampusjobs4u.com/2027-batch-off-campus-jobs/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Browse all 2027 listings on OffCampusJobs4u ↗
+            </a>
+          )}
+        </div>
+      </header>
+      {error && (
+        <p role="alert" className="student-alert error">
+          {error}
+        </p>
+      )}
+      {!data && !error && <p role="status">Loading opportunities…</p>}
+      {data && (
+        <fieldset disabled={busy}>
+          {ipc ? (
+            <section className="student-panel">
+              <h2>OffCampusJobs4u</h2>
+              {data.enabled ? (
+                <button
+                  className="student-primary-button"
+                  onClick={() => send("sync")}
+                >
+                  Sync now
+                </button>
+              ) : (
+                <p>Live imports are paused by the administrator.</p>
+              )}
+              {data.history.map((h) => (
+                <p key={h.created_at}>
+                  {new Date(h.created_at).toLocaleString()} ·{" "}
+                  {h.success ? h.imported + " new drafts" : "Sync failed"}
+                </p>
+              ))}
+            </section>
+          ) : (
+            <section className="student-panel radar-actions">
+              <label>
+                Show{" "}
+                <select
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                >
+                  {[
+                    "All",
+                    "Matches",
+                    "Internships",
+                    "Closing soon",
+                    "Saved",
+                    "Applied",
+                  ].map((f) => (
+                    <option key={f}>{f}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={data.alerts}
+                  onChange={(e) =>
+                    send("preferences", undefined, { alerts: e.target.checked })
+                  }
+                />{" "}
+                In-app alerts
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={data.digest}
+                  onChange={(e) =>
+                    send("preferences", undefined, { digest: e.target.checked })
+                  }
+                />{" "}
+                Daily email digest
+              </label>
+            </section>
+          )}
+          {!ipc && !data.enabled && (
+            <p>
+              Automatic imports are paused. Only reviewed listings appear here.
+            </p>
+          )}
+          {!jobs?.length && (
+            <div className="student-panel">
+              <h2>
+                {ipc ? "No listings to review" : "No openings in this view"}
+              </h2>
+              <p>
+                {ipc
+                  ? "Imported drafts will appear here."
+                  : "Matches depend on your verified 2027 academic profile and available openings."}
+              </p>
+            </div>
+          )}
+          {jobs?.map((j) => (
+            <article className="student-panel" key={j.id}>
+              <span className="student-eyebrow">
+                {j.kind} ·{" "}
+                {ipc
+                  ? j.status
+                  : j.applied
+                    ? "Applied"
+                    : j.eligible
+                      ? "Eligible"
+                      : "Profile verification needed"}
+              </span>
+              <h2>{j.title}</h2>
+              {j.company && (
+                <p>
+                  {j.company} · {j.location} · Apply by {due(j)}
+                </p>
+              )}
+              <a href={j.source} target="_blank" rel="noopener noreferrer">
+                Source · OffCampusJobs4u ↗
+              </a>
+              {ipc && j.status === "PENDING" && <Draft job={j} send={send} />}
+              {ipc && ["PENDING", "PUBLISHED"].includes(j.status) && (
+                <button
+                  className="student-secondary-button"
+                  onClick={() => send("reject", j.id)}
+                >
+                  {j.status === "PENDING" ? "Reject" : "Withdraw"}
+                </button>
+              )}
+              {!ipc && (
+                <>
+                  <p>{j.reasons.join(" ")}</p>
+                  <p>
+                    {Object.entries(j.eligibility_criteria)
+                      .map(
+                        ([key, v]) =>
+                          key.replaceAll("_", " ") +
+                          " · " +
+                          (Array.isArray(v) ? v.join(", ") : v),
+                      )
+                      .join("  /  ")}
+                  </p>
+                  {j.eligible && j.apply_url && (
+                    <div className="radar-actions">
+                      <a
+                        className="student-primary-button"
+                        href={j.apply_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Register at {new URL(j.apply_url).hostname}{" "}
+                        <ArrowUpRight size={16} />
+                      </a>
+                      <button
+                        className="student-secondary-button"
+                        onClick={() => send(j.saved ? "unsave" : "save", j.id)}
+                      >
+                        {j.saved ? "Unsave" : "Save"}
+                      </button>
+                      {!j.applied && (
+                        <button
+                          className="student-secondary-button"
+                          onClick={() => send("applied", j.id)}
+                        >
+                          Mark as applied
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+            </article>
+          ))}
+        </fieldset>
+      )}
+    </main>
+  );
+}
