@@ -114,7 +114,10 @@ def sync():
 
 
 def active():
-    return RadarListing.objects.filter(status="PUBLISHED", deadline__gt=timezone.now()).order_by("deadline")
+    return RadarListing.objects.filter(
+        Q(deadline__gt=timezone.now()) | Q(deadline__isnull=True, deadline_type__in=["ROLLING", "UNDISCLOSED"]),
+        status="PUBLISHED",
+    ).order_by("deadline", "pk")
 
 
 def notify(listings, *, digest=False):
@@ -134,27 +137,30 @@ def notify(listings, *, digest=False):
         applied = set(pref.applied.values_list("id", flat=True)) if pref else set()
         lines = []
         for job in listings:
-            if job.pk in applied or job.deadline <= now or not evaluate_eligibility(job, profile)["eligible"]:
+            if (job.status != "PUBLISHED" or job.pk in applied or (job.deadline and job.deadline <= now)
+                    or not evaluate_eligibility(job, profile)["eligible"]):
                 continue
-            closing = job.deadline <= now + timedelta(hours=48)
+            closing = job.deadline is not None and job.deadline <= now + timedelta(hours=48)
             label = f"{job.company} • {job.title}"
-            due = job.deadline.astimezone(ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y, %H:%M IST")
+            due = job.get_deadline_type_display()
+            if job.deadline:
+                due = "Apply by " + job.deadline.astimezone(ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y, %H:%M IST")
             if pref is None or pref.alerts:
                 key = f"radar:{profile.user_id}:{job.pk}"
                 notice, new = Notification.objects.get_or_create(
                     deduplication_key=key,
                     defaults=dict(recipient=profile.user, notification_type="RADAR",
                                   title="Closing soon" if closing else "New off-campus match",
-                                  message=f"{label} • Register by {due} via Opportunity Radar."),
+                                  message=f"{label} • {due}. Visit Opportunity Radar."),
                 )
                 if closing and not new and notice.created_at < job.deadline - timedelta(hours=48):
                     Notification.objects.get_or_create(
                         deduplication_key=key + ":48",
                         defaults=dict(recipient=profile.user, notification_type="RADAR",
-                                      title="Closing soon", message=f"{label} • Register by {due}."),
+                                      title="Closing soon", message=f"{label} • {due}."),
                     )
             if job.reviewed_at >= now - timedelta(days=1) or closing:
-                lines.append(f"{label} • Apply by {due}")
+                lines.append(f"{label} • {due}")
         if remaining and lines and pref and pref.digest and profile.user.email:
             claimed = RadarPreference.objects.filter(pk=pref.pk, digest=True).filter(
                 Q(last_digest__lt=today) | Q(last_digest=None)

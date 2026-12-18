@@ -17,13 +17,14 @@ from .serializers import RecruiterOpportunitySerializer
 class Review(serializers.ModelSerializer):
     eligibility_criteria = serializers.JSONField()
     apply_url = serializers.URLField(max_length=500)
-    deadline = serializers.DateTimeField()
+    deadline_type = serializers.ChoiceField(choices=RadarListing.DeadlineType.choices, default="FIXED")
+    deadline = serializers.DateTimeField(allow_null=True, default=None)
     company = serializers.CharField(max_length=150)
     location = serializers.CharField(max_length=150)
 
     class Meta:
         model = RadarListing
-        fields = ["id", "title", "company", "location", "kind", "deadline", "source", "apply_url",
+        fields = ["id", "title", "company", "location", "kind", "deadline_type", "deadline", "source", "apply_url",
                   "eligibility_criteria", "status"]
         read_only_fields = ["source", "status"]
 
@@ -33,10 +34,16 @@ class Review(serializers.ModelSerializer):
         except (ValueError, ValidationError):
             raise serializers.ValidationError("Provide the direct HTTPS employer link.")
 
-    def validate_deadline(self, value):
-        if value <= timezone.now():
-            raise serializers.ValidationError("Choose a future deadline.")
-        return value
+    def validate(self, attrs):
+        deadline = attrs["deadline"]
+        if attrs["deadline_type"] == "FIXED":
+            if not deadline or deadline <= timezone.now():
+                raise serializers.ValidationError({"deadline": "Choose a future deadline."})
+        elif deadline is not None:
+            raise serializers.ValidationError({"deadline": "Only fixed deadlines accept a date."})
+        elif self.instance.suggestions.get("deadline"):
+            raise serializers.ValidationError({"deadline": "Review the fixed deadline supplied by the source."})
+        return attrs
 
     def validate_eligibility_criteria(self, value):
         criteria = RecruiterOpportunitySerializer().validate_eligibility_criteria(value)
@@ -70,7 +77,10 @@ class RadarView(APIView):
             for item, job in zip(items, rows):
                 if job.status == "PENDING":
                     item["suggestions"] = {k: v for k, v in job.suggestions.items() if k != "link_check"}
+                if job.status != "REJECTED":
                     item["verification"] = radar_verification.assess(job.suggestions)
+                    if job.deadline and job.deadline <= timezone.now():
+                        item["verification"]["expired"] = True
             return Response(dict(items=items, history=list(history), enabled=radar.enabled()))
         profile = getattr(request.user, "student_profile", None)
         pref = RadarPreference.objects.filter(student=request.user).first()
@@ -120,6 +130,8 @@ class RadarView(APIView):
                 if radar_verification.assess(job.suggestions, review.validated_data["apply_url"])["blocked"]:
                     raise serializers.ValidationError("Resolve the employer link, deadline or batch warning before approval.")
                 try:
+                    if review.validated_data["apply_url"] != job.suggestions.get("url"):
+                        job.suggestions.pop("link_check", None)
                     review.save(status="PUBLISHED", reviewed_by=request.user, reviewed_at=timezone.now())
                 except IntegrityError:
                     raise serializers.ValidationError("Duplicate employer application URL.")

@@ -28,6 +28,15 @@ try {
   const verify = admin.locator('form input[type=checkbox]');
   assert.equal(await verify.isChecked(),false);
   await verify.check();
+  const mode = admin.locator('select[name=deadline_type]');
+  for (const option of ['ROLLING','UNDISCLOSED']) {
+    await mode.selectOption(option);
+    assert.equal(await admin.locator('input[name=deadline]').count(),0);
+    assert.equal(await verify.isChecked(),false);
+  }
+  await mode.selectOption('FIXED');
+  assert.equal(await admin.locator('input[name=deadline]').isVisible(),true);
+  await verify.check();
   await admin.fill('input[name=title]', 'Reviewed intern');
   assert.equal(await verify.isChecked(),false);
   // Simulate a completed manual sync without requesting live RSS on this CI runner.

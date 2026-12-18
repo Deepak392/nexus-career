@@ -13,7 +13,13 @@ const linkLabels = {
   mismatch: "Employer batch conflict",
   unchecked: "Link unchecked",
 };
+const deadlineLabels = {
+  FIXED: "Fixed application deadline",
+  ROLLING: "Rolling applications",
+  UNDISCLOSED: "Deadline not disclosed",
+};
 type Job = {
+  deadline_type: keyof typeof deadlineLabels;
   verification?: {
     state: keyof typeof linkLabels;
     checked_at: string | null;
@@ -61,7 +67,9 @@ type Data = {
 };
 type Send = (action: string, id?: number, fields?: object) => void;
 const due = (j: Job) =>
-  j.deadline ? new Date(j.deadline).toLocaleString() : "No deadline confirmed";
+  j.deadline
+    ? "Apply by " + new Date(j.deadline).toLocaleString()
+    : deadlineLabels[j.deadline_type];
 
 function review(event: FormEvent<HTMLFormElement>, job: Job, send: Send) {
   event.preventDefault();
@@ -82,7 +90,11 @@ function review(event: FormEvent<HTMLFormElement>, job: Job, send: Send) {
     title: value("title"),
     company: value("company"),
     kind: value("kind"),
-    deadline: new Date(value("deadline")).toISOString(),
+    deadline_type: value("deadline_type"),
+    deadline:
+      value("deadline_type") === "FIXED"
+        ? new Date(value("deadline")).toISOString()
+        : null,
     location: value("location"),
     apply_url: value("url"),
     eligibility_criteria: rules,
@@ -97,6 +109,40 @@ function localTime(value?: string | null) {
     .slice(0, 16);
 }
 
+function Verification({
+  job,
+  changed = false,
+  children,
+}: {
+  job: Job;
+  changed?: boolean;
+  children?: React.ReactNode;
+}) {
+  const v = job.verification;
+  const state = changed ? "unchecked" : (v?.state ?? "unchecked");
+  return (
+    <div className="radar-checks" aria-live="polite">
+      <span
+        data-tone={
+          state === "active"
+            ? "good"
+            : ["closed", "missing", "mismatch"].includes(state)
+              ? "bad"
+              : "review"
+        }
+      >
+        {changed ? "Edited link · verify manually" : linkLabels[state]}
+      </span>
+      {v?.expired && <span data-tone="bad">Deadline passed</span>}
+      {v?.mismatch && <span data-tone="bad">Batch mismatch · 2027</span>}
+      {!changed && v?.checked_at && (
+        <small>Link checked {new Date(v.checked_at).toLocaleString()}</small>
+      )}
+      {children}
+    </div>
+  );
+}
+
 function Draft({ job, send }: { job: Job; send: Send }) {
   const s = job.suggestions ?? {};
   const [edits, setEdits] = useState<Record<string, string>>({});
@@ -105,7 +151,7 @@ function Draft({ job, send }: { job: Job; send: Send }) {
   const changed =
     edits.url !== undefined &&
     edits.url.trim().split(/[?#]/)[0] !== (s.url ?? "").split(/[?#]/)[0];
-  const state = changed ? "unchecked" : (v?.state ?? "unchecked");
+  const mode = field("deadline_type", job.deadline_type || "FIXED");
   const blocked = v?.blocked && (!changed || v.expired || v.mismatch);
   const version = JSON.stringify([s, edits, v]);
   function field(name: string, suggestion = "") {
@@ -122,23 +168,7 @@ function Draft({ job, send }: { job: Job; send: Send }) {
   }
   return (
     <form onSubmit={(e) => review(e, job, send)}>
-      <div className="radar-checks" aria-live="polite">
-        <span
-          data-tone={
-            state === "active"
-              ? "good"
-              : ["closed", "missing", "mismatch"].includes(state)
-                ? "bad"
-                : "review"
-          }
-        >
-          {changed ? "Edited link · verify manually" : linkLabels[state]}
-        </span>
-        {v?.expired && <span data-tone="bad">Deadline passed</span>}
-        {v?.mismatch && <span data-tone="bad">Batch mismatch · 2027</span>}
-        {!changed && v?.checked_at && (
-          <small>Link checked {new Date(v.checked_at).toLocaleString()}</small>
-        )}
+      <Verification job={job} changed={changed}>
         {blocked && (
           <strong>
             Approval blocked.{" "}
@@ -147,7 +177,7 @@ function Draft({ job, send }: { job: Job; send: Send }) {
               : "Provide a working employer link or reject this draft."}
           </strong>
         )}
-      </div>
+      </Verification>
       {Object.keys(s).length > 0 && (
         <div className="radar-source">
           <strong>Suggested from the source</strong>
@@ -194,13 +224,36 @@ function Draft({ job, send }: { job: Job; send: Send }) {
           />
         </label>
         <label>
-          Deadline in your time zone
-          <input
-            type="datetime-local"
-            required
-            {...field("deadline", localTime(job.deadline || s.deadline))}
-          />
+          Application deadline
+          <select {...mode}>
+            {Object.entries(deadlineLabels).map(([key, label]) => (
+              <option
+                key={key}
+                value={key}
+                disabled={Boolean(s.deadline) && key !== "FIXED"}
+              >
+                {label}
+              </option>
+            ))}
+          </select>
         </label>
+        {mode.value === "FIXED" ? (
+          <label>
+            Deadline in your time zone
+            <input
+              type="datetime-local"
+              required
+              {...field("deadline", localTime(job.deadline || s.deadline))}
+            />
+          </label>
+        ) : (
+          <p className="radar-source">
+            {mode.value === "ROLLING"
+              ? "Use only when the employer confirms rolling applications."
+              : "Use when the employer lists no closing date."}{" "}
+            Radar rechecks the link every six hours.
+          </p>
+        )}
         <label>
           Minimum CGPA
           <input
@@ -245,8 +298,8 @@ function Draft({ job, send }: { job: Job; send: Send }) {
           checked={verified === version}
           onChange={(e) => setVerified(e.target.checked ? version : "")}
         />{" "}
-        I verified the employer link, deadline and all requirements for 2027
-        graduates.
+        I verified the employer link, deadline information and all requirements
+        for 2027 graduates.
       </label>
       <button disabled={blocked} className="student-primary-button">
         Approve and notify
@@ -296,7 +349,13 @@ export default function RadarPage() {
     return () => window.clearInterval(timer);
   }, []);
   const jobs = data?.items
-    .filter((j) => ipc || (j.deadline && Date.parse(j.deadline) > now))
+    .filter(
+      (j) =>
+        ipc ||
+        (j.deadline
+          ? Date.parse(j.deadline) > now
+          : ["ROLLING", "UNDISCLOSED"].includes(j.deadline_type)),
+    )
     .filter(
       (j) =>
         filter === "All" ||
@@ -433,12 +492,19 @@ export default function RadarPage() {
               <h2>{j.title}</h2>
               {j.company && (
                 <p>
-                  {j.company} · {j.location} · Apply by {due(j)}
+                  {j.company} · {j.location} · {due(j)}
                 </p>
               )}
               <a href={j.source} target="_blank" rel="noopener noreferrer">
                 Source · OffCampusJobs4u ↗
               </a>
+              {ipc && j.status !== "PENDING" && j.verification && (
+                <Verification job={j}>
+                  {["CLOSED", "REVIEW", "ARCHIVED"].includes(j.status) && (
+                    <strong>Hidden from students</strong>
+                  )}
+                </Verification>
+              )}
               {ipc && j.status === "PENDING" && <Draft job={j} send={send} />}
               {ipc && ["PENDING", "PUBLISHED"].includes(j.status) && (
                 <button

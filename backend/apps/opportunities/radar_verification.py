@@ -1,11 +1,11 @@
-"""Pending Radar drafts only. Never fetch an employer URL in the API process."""
+"""Check drafts and published Radar listings. Never fetch an employer URL in the API process."""
 import re
 from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import Q
 from django.utils import timezone
 
 from .models import RadarListing
@@ -14,10 +14,20 @@ LIMIT = 20
 STATES = ("active", "closed", "missing", "unknown", "mismatch")
 
 
-def targets():
-    rows = RadarListing.objects.filter(status="PENDING", suggestions__has_key="url").order_by(
-        F("suggestions__link_check__attempt").asc(nulls_first=True), "pk")
-    return [{"id": row.pk, "url": row.suggestions["url"]} for row in rows[:LIMIT]]
+def target(row):
+    published = row.status == "PUBLISHED"
+    return {"id": row.pk, "url": row.apply_url if published else row.suggestions.get("url"),
+            "published": published}
+
+
+def targets(after=0):
+    if not after:
+        RadarListing.objects.filter(status="PUBLISHED", deadline__lte=timezone.now()).update(status="ARCHIVED")
+    rows = RadarListing.objects.filter(
+        Q(status="PENDING", suggestions__has_key="url") | Q(status="PUBLISHED", apply_url__isnull=False),
+        pk__gt=after,
+    ).order_by("pk")
+    return [target(row) for row in rows[:LIMIT]]
 
 
 @transaction.atomic
@@ -32,8 +42,9 @@ def record(results):
                 or not isinstance(result.get("url"), str) or not result["url"]):
             raise ValueError
         seen.add(result["id"])
-        row = RadarListing.objects.select_for_update().filter(pk=result["id"], status="PENDING").first()
-        if not row or row.suggestions.get("url") != result["url"]:
+        row = RadarListing.objects.select_for_update().filter(pk=result["id"], status__in=["PENDING", "PUBLISHED"]).first()
+        if (not row or target(row)["url"] != result["url"]
+                or result.get("published", False) is not (row.status == "PUBLISHED")):
             continue
         previous = row.suggestions.get("link_check", {}).get("state")
         state = result["state"]
@@ -43,7 +54,11 @@ def record(results):
         else:
             stamp = timezone.now().isoformat()
             row.suggestions["link_check"] = {"state": state, "at": stamp, "attempt": stamp}
-        row.save(update_fields=["suggestions"])
+        if row.status == "PUBLISHED" and state in ("closed", "missing", "mismatch"):
+            # Hide unsafe links immediately. Preserve review history and distinguish
+            # a confirmed closure from an invalid URL or a graduation-year conflict.
+            row.status = "CLOSED" if state == "closed" else "REVIEW"
+        row.save(update_fields=["suggestions", "status"])
         updated += 1
     return updated
 

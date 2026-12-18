@@ -27,9 +27,14 @@ export function classify(code, text, apply) {
     /captcha|verify you are human|access denied|too many requests/i.test(text)
   )
     return "unknown";
+  // A rolling listing may describe when applications will close in the future.
+  const current = text.replace(
+    /\b(?:until|once|when|if)\s+(?:(?:this|the|a)\s+)?(?:role|job|position|vacancy|posting)\s+(?:has been filled|is (?:closed|no longer available))/gi,
+    "",
+  );
   if (
     /has been filled|no longer accepting applications|(?:posting|job|position|vacancy) (?:is |has )?(?:closed|expired|no longer available)|applications (?:have )?closed/i.test(
-      text,
+      current,
     )
   )
     return "closed";
@@ -136,13 +141,12 @@ if (
   try {
     for (let i = 0; i < targets.length; i += 3) {
       const results = await Promise.all(
-        targets
-          .slice(i, i + 3)
-          .map(async ({ id, url }) => ({
-            id,
-            url,
-            state: await probe(browser, url),
-          })),
+        targets.slice(i, i + 3).map(async ({ id, url, published }) => ({
+          published,
+          id,
+          url,
+          state: await probe(browser, url),
+        })),
       );
       report.push(...results);
     }

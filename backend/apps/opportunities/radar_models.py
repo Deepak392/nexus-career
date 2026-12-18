@@ -10,6 +10,13 @@ class RadarListing(models.Model):
     location = models.CharField(max_length=150, blank=True)
     kind = models.CharField(max_length=16, choices=[("JOB", "Job"), ("INTERNSHIP", "Internship")], default="JOB")
     apply_url = models.URLField(max_length=500, unique=True, null=True)
+    class DeadlineType(models.TextChoices):
+        FIXED = "FIXED", "Fixed application deadline"
+        ROLLING = "ROLLING", "Rolling applications"
+        UNDISCLOSED = "UNDISCLOSED", "Deadline not disclosed"
+
+    deadline_type = models.CharField(max_length=12, choices=DeadlineType, default=DeadlineType.FIXED,
+                                     db_default="FIXED")
     deadline = models.DateTimeField(null=True)
     eligibility_criteria = models.JSONField(default=dict)
     status = models.CharField(max_length=12, default="PENDING")
