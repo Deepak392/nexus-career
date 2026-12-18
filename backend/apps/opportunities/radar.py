@@ -106,10 +106,12 @@ def notify(listings, *, digest=False):
     listings = list(listings)
     if not listings:
         return
+    # One serialized scheduled worker. Leave headroom for password resets.
+    remaining = max(0, 50 - RadarPreference.objects.filter(last_digest=today).count()) if digest else 0
     profiles = StudentProfile.objects.filter(
         user__role="STUDENT", user__is_verified=True, user__is_active=True,
         graduation_year=2027, academic_verified_at__isnull=False,
-    ).select_related("user")
+    ).select_related("user").order_by("user__radarpreference__last_digest", "pk")
     for profile in profiles.iterator():
         pref = RadarPreference.objects.filter(student=profile.user).first()
         applied = set(pref.applied.values_list("id", flat=True)) if pref else set()
@@ -122,13 +124,13 @@ def notify(listings, *, digest=False):
             due = job.deadline.astimezone(ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y, %H:%M IST")
             if pref is None or pref.alerts:
                 key = f"radar:{profile.user_id}:{job.pk}"
-                _, new = Notification.objects.get_or_create(
+                notice, new = Notification.objects.get_or_create(
                     deduplication_key=key,
                     defaults=dict(recipient=profile.user, notification_type="RADAR",
                                   title="Closing soon" if closing else "New off-campus match",
                                   message=f"{label} • Register by {due} via Opportunity Radar."),
                 )
-                if closing and not new and job.reviewed_at < job.deadline - timedelta(hours=48):
+                if closing and not new and notice.created_at < job.deadline - timedelta(hours=48):
                     Notification.objects.get_or_create(
                         deduplication_key=key + ":48",
                         defaults=dict(recipient=profile.user, notification_type="RADAR",
@@ -136,11 +138,12 @@ def notify(listings, *, digest=False):
                     )
             if job.reviewed_at >= now - timedelta(days=1) or closing:
                 lines.append(f"{label} • Apply by {due}")
-        if digest and lines and pref and pref.digest and profile.user.email:
+        if remaining and lines and pref and pref.digest and profile.user.email:
             claimed = RadarPreference.objects.filter(pk=pref.pk, digest=True).filter(
                 Q(last_digest__lt=today) | Q(last_digest=None)
             ).update(last_digest=today)
             if claimed:
+                remaining -= 1
                 try:
                     link = settings.FRONTEND_BASE_URL.rstrip("/") + "/radar"
                     send_mail("Your 2027 off-campus matches", "\n".join(lines + [

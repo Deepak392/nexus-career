@@ -1,6 +1,7 @@
 from django.db import transaction, IntegrityError
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema, OpenApiTypes
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.generics import get_object_or_404
@@ -55,7 +56,13 @@ def role(user):
 class RadarView(APIView):
     permission_classes = [IsAuthenticated]
 
-    def get(self, request):
+    @extend_schema(
+        description="List IPC drafts and sync history or the verified student's 2027 matches and preferences.",
+        responses={200: OpenApiTypes.OBJECT},
+    )
+    def get(self, request, pk=None):
+        if pk is not None:
+            return self.http_method_not_allowed(request)
         if role(request.user) == "ipc":
             rows = RadarListing.objects.order_by("status", "-created_at")
             history = RadarSync.objects.order_by("-created_at").values("imported", "created_at", "success")[:5]
@@ -75,8 +82,14 @@ class RadarView(APIView):
                     row["apply_url"] = None
                 items.append(dict(row, eligible=result["eligible"], reasons=result["reasons"],
                                   saved=job.pk in saved, applied=job.pk in applied))
-        return Response(dict(items=items, digest=pref.digest if pref else False, alerts=pref.alerts if pref else True))
+        return Response(dict(items=items, enabled=radar.enabled(), digest=pref.digest if pref else False,
+                             alerts=pref.alerts if pref else True))
 
+    @extend_schema(
+        description="Use sync or preferences on the collection. Use approve, reject, save, unsave or applied on a listing.",
+        request=OpenApiTypes.OBJECT,
+        responses={200: OpenApiTypes.OBJECT},
+    )
     def post(self, request, pk=None):
         action = request.data.get("action")
         if role(request.user) == "ipc":

@@ -153,17 +153,24 @@ export default function RadarPage() {
       setBusy(false);
     }
   }
-  const jobs = data?.items.filter(
-    (j) =>
-      filter === "All" ||
-      (filter === "Saved" && j.saved) ||
-      (filter === "Applied" && j.applied) ||
-      (filter === "Matches" && j.eligible) ||
-      (filter === "Internships" && j.kind === "INTERNSHIP") ||
-      (filter === "Closing soon" &&
-        j.deadline &&
-        Date.parse(j.deadline) <= Date.now() + 172800000),
-  );
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const jobs = data?.items
+    .filter((j) => ipc || (j.deadline && Date.parse(j.deadline) > now))
+    .filter(
+      (j) =>
+        filter === "All" ||
+        (filter === "Saved" && j.saved) ||
+        (filter === "Applied" && j.applied) ||
+        (filter === "Matches" && j.eligible) ||
+        (filter === "Internships" && j.kind === "INTERNSHIP") ||
+        (filter === "Closing soon" &&
+          j.deadline &&
+          Date.parse(j.deadline) <= now + 172800000),
+    );
   return (
     <main className="student-page radar">
       <header className="student-panel radar-head">
@@ -176,6 +183,15 @@ export default function RadarPage() {
               ? "Check the original posting and verify employer details before publishing."
               : "Discover off-campus roles reviewed by your placement office. Register directly with the employer."}
           </p>
+          {!ipc && (
+            <a
+              href="https://offcampusjobs4u.com/2027-batch-off-campus-jobs/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Browse all 2027 listings on OffCampusJobs4u ↗
+            </a>
+          )}
         </div>
       </header>
       {error && (
@@ -247,6 +263,11 @@ export default function RadarPage() {
                 Daily email digest
               </label>
             </section>
+          )}
+          {!ipc && !data.enabled && (
+            <p>
+              Automatic imports are paused. Only reviewed listings appear here.
+            </p>
           )}
           {!jobs?.length && (
             <div className="student-panel">

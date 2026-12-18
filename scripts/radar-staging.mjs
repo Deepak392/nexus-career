@@ -29,6 +29,8 @@ try {
   await admin.getByText('Withdraw').waitFor();
   console.log('IPC approved one 2027 draft');
   const student = await login('radar_student',390);
+  await student.getByText(/Automatic imports are paused/).waitFor();
+  assert.equal(await student.getByRole('checkbox',{name:'Daily email digest'}).isChecked(), false);
   const link = student.getByRole('link',{name:/Register at/});
   await link.waitFor();
   assert.equal(await link.getAttribute('href'),'https://careers.example.org/apply');

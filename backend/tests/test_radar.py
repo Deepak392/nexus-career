@@ -82,6 +82,7 @@ def test_review_alerts_and_digest(draft):
     assert student.get(BASE).data["items"][0]["saved"]
     radar.active().update(deadline=timezone.now() + timedelta(hours=20),
                           reviewed_at=timezone.now() - timedelta(days=4))
+    Notification.objects.update(created_at=timezone.now() - timedelta(days=4))
     for _ in range(2):
         radar.notify(radar.active())
     assert Notification.objects.count() == 2
