@@ -120,24 +120,47 @@ def active():
     ).order_by("deadline", "pk")
 
 
-def notify(listings, *, digest=False):
+def verified_profiles():
+    return StudentProfile.objects.filter(
+        user__role="STUDENT", user__is_verified=True, user__is_active=True,
+        graduation_year=2027, academic_verified_at__isnull=False,
+    )
+
+
+def catch_up(after):
+    """Bound the six-hour reconciliation to one page per serverless request."""
+    ids = list(verified_profiles().filter(pk__gt=after).order_by("pk").values_list("pk", flat=True)[:50])
+    if not ids:
+        return {"after": None, "created": 0}
+    return {"after": ids[-1], "created": notify(active(), catchup_ids=ids)}
+
+
+def notify(listings, *, digest=False, catchup_ids=None):
     now = timezone.now()
     today = now.astimezone(ZoneInfo("Asia/Kolkata")).date()
     listings = list(listings)
     if not listings:
-        return
+        return 0
+    created = 0
     # One serialized scheduled worker. Leave headroom for password resets.
     remaining = max(0, 50 - RadarPreference.objects.filter(last_digest=today).count()) if digest else 0
-    profiles = StudentProfile.objects.filter(
-        user__role="STUDENT", user__is_verified=True, user__is_active=True,
-        graduation_year=2027, academic_verified_at__isnull=False,
-    ).select_related("user").order_by("user__radarpreference__last_digest", "pk")
-    for profile in profiles.iterator():
-        pref = RadarPreference.objects.filter(student=profile.user).first()
-        applied = set(pref.applied.values_list("id", flat=True)) if pref else set()
+    profiles = verified_profiles().select_related("user__radarpreference").order_by(
+        "user__radarpreference__last_digest", "pk")
+    existing = set()
+    if catchup_ids is not None:
+        profiles = profiles.filter(pk__in=catchup_ids).exclude(user__radarpreference__alerts=False)
+        # Skip old matches in one query. The unique key still guards concurrent inserts.
+        existing = set(Notification.objects.filter(
+            recipient__student_profile__pk__in=catchup_ids, notification_type="RADAR"
+        ).values_list("deduplication_key", flat=True))
+    for profile in profiles.prefetch_related("user__radarpreference__applied").iterator(chunk_size=50):
+        pref = getattr(profile.user, "radarpreference", None)
+        applied = {item.pk for item in pref.applied.all()} if pref else set()
         lines = []
         for job in listings:
-            if (job.status != "PUBLISHED" or job.pk in applied or (job.deadline and job.deadline <= now)
+            key = f"radar:{profile.user_id}:{job.pk}"
+            if (key in existing or job.status != "PUBLISHED" or job.pk in applied
+                    or (job.deadline and job.deadline <= now)
                     or not evaluate_eligibility(job, profile)["eligible"]):
                 continue
             closing = job.deadline is not None and job.deadline <= now + timedelta(hours=48)
@@ -146,20 +169,21 @@ def notify(listings, *, digest=False):
             if job.deadline:
                 due = "Apply by " + job.deadline.astimezone(ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y, %H:%M IST")
             if pref is None or pref.alerts:
-                key = f"radar:{profile.user_id}:{job.pk}"
                 notice, new = Notification.objects.get_or_create(
                     deduplication_key=key,
                     defaults=dict(recipient=profile.user, notification_type="RADAR",
                                   title="Closing soon" if closing else "New off-campus match",
                                   message=f"{label} • {due}. Visit Opportunity Radar."),
                 )
-                if closing and not new and notice.created_at < job.deadline - timedelta(hours=48):
+                created += int(new)
+                if (catchup_ids is None and closing and not new
+                        and notice.created_at < job.deadline - timedelta(hours=48)):
                     Notification.objects.get_or_create(
                         deduplication_key=key + ":48",
                         defaults=dict(recipient=profile.user, notification_type="RADAR",
                                       title="Closing soon", message=f"{label} • {due}."),
                     )
-            if job.reviewed_at >= now - timedelta(days=1) or closing:
+            if digest and (closing or (job.reviewed_at and job.reviewed_at >= now - timedelta(days=1))):
                 lines.append(f"{label} • {due}")
         if remaining and lines and pref and pref.digest and profile.user.email:
             claimed = RadarPreference.objects.filter(pk=pref.pk, digest=True).filter(
@@ -175,3 +199,4 @@ def notify(listings, *, digest=False):
                 except Exception:
                     RadarPreference.objects.filter(pk=pref.pk, last_digest=today).update(last_digest=pref.last_digest)
                     logger.exception("Radar digest delivery failed")
+    return created
