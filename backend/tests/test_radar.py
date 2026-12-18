@@ -35,7 +35,7 @@ def client(role="STUDENT", year=2027, cgpa=8, verified=True):
 
 @pytest.fixture
 def draft(monkeypatch):
-    monkeypatch.setenv("RADAR_AUTHORIZED_2027_RSS", "yes")
+    monkeypatch.setenv("RADAR_LIVE_IMPORTS", "yes")
     monkeypatch.setattr(radar, "fetch", lambda: RSS)
     assert radar.sync() == 1
     assert radar.sync() == 0
@@ -50,8 +50,10 @@ def draft(monkeypatch):
     )
 
 
-def test_closed_by_default(monkeypatch):
-    monkeypatch.delenv("RADAR_AUTHORIZED_2027_RSS", raising=False)
+def test_live_by_default_with_explicit_pause(monkeypatch):
+    monkeypatch.delenv("RADAR_LIVE_IMPORTS", raising=False)
+    assert radar.enabled()
+    monkeypatch.setenv("RADAR_LIVE_IMPORTS", "no")
     monkeypatch.setattr(radar, "fetch", lambda: pytest.fail("Unexpected network request"))
     assert client("IPC_ADMIN").post(BASE, {"action": "sync"}).status_code == 409
     assert client("RECRUITER").get(BASE).status_code == 403

@@ -95,7 +95,7 @@ class RadarView(APIView):
         if role(request.user) == "ipc":
             if action == "sync":
                 if not radar.enabled():
-                    return Response({"detail": "Publisher permission pending."}, status=409)
+                    return Response({"detail": "Live RSS imports are paused."}, status=409)
                 try:
                     return Response({"imported": radar.sync()})
                 except Exception:

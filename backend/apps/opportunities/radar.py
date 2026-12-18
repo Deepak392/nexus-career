@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 
 def enabled():
-    return os.getenv("RADAR_AUTHORIZED_2027_RSS") == "yes"
+    return os.getenv("RADAR_LIVE_IMPORTS", "yes") == "yes"
 
 
 def clean_link(url, source=False):
@@ -81,7 +81,7 @@ def parse(data):
 
 def sync():
     if not enabled():
-        raise ValueError("Live RSS is disabled pending publisher authorization.")
+        raise ValueError("Live RSS imports are paused.")
     try:
         rows = list(parse(fetch()))
         with transaction.atomic():

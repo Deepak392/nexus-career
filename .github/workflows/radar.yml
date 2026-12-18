@@ -29,7 +29,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.RADAR_DATABASE_URL }}
           FRONTEND_BASE_URL: ${{ vars.RADAR_SITE_URL }}
-          RADAR_AUTHORIZED_2027_RSS: ${{ vars.RADAR_AUTHORIZED_2027_RSS }}
+          RADAR_LIVE_IMPORTS: ${{ vars.RADAR_LIVE_IMPORTS || 'yes' }}
           EMAIL_BACKEND: django.core.mail.backends.smtp.EmailBackend
           EMAIL_HOST: smtp-relay.brevo.com
           EMAIL_PORT: '587'

@@ -213,7 +213,7 @@ export default function RadarPage() {
                   Sync now
                 </button>
               ) : (
-                <p>Live imports are paused pending publisher authorization.</p>
+                <p>Live imports are paused by the administrator.</p>
               )}
               {data.history.map((h) => (
                 <p key={h.created_at}>

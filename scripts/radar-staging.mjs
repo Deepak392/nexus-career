@@ -18,7 +18,7 @@ async function login(name, width) {
 }
 try {
   const admin = await login('radar_ipc',1280);
-  await admin.getByText(/Live imports are paused/).waitFor();
+  await admin.getByRole('button',{name:'Sync now'}).waitFor();
   const deadline = new Date(Date.now()+5*86400000).toISOString().slice(0,16);
   for (const [key,value] of Object.entries({company:'Example',location:'Remote',deadline,
     skills:'Python',url:'https://careers.example.org/apply',cgpa:'7'})) {
@@ -29,7 +29,7 @@ try {
   await admin.getByText('Withdraw').waitFor();
   console.log('IPC approved one 2027 draft');
   const student = await login('radar_student',390);
-  await student.getByText(/Automatic imports are paused/).waitFor();
+  assert.equal(await student.getByText(/Automatic imports are paused/).count(),0);
   assert.equal(await student.getByRole('checkbox',{name:'Daily email digest'}).isChecked(), false);
   const link = student.getByRole('link',{name:/Register at/});
   await link.waitFor();
