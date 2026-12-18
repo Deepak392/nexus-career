@@ -35,6 +35,7 @@ def client(role="STUDENT", year=2027, cgpa=8, verified=True):
 
 @pytest.fixture
 def draft(monkeypatch):
+    monkeypatch.setattr(radar, "request_bytes", lambda path, limit: b"[]")
     monkeypatch.setenv("RADAR_LIVE_IMPORTS", "yes")
     monkeypatch.setattr(radar, "fetch", lambda: RSS)
     assert radar.sync() == 1

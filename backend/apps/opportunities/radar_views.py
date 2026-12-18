@@ -66,7 +66,11 @@ class RadarView(APIView):
         if role(request.user) == "ipc":
             rows = RadarListing.objects.order_by("status", "-created_at")
             history = RadarSync.objects.order_by("-created_at").values("imported", "created_at", "success")[:5]
-            return Response(dict(items=Review(rows, many=True).data, history=list(history), enabled=radar.enabled()))
+            items = Review(rows, many=True).data
+            for item, job in zip(items, rows):
+                if job.status == "PENDING":
+                    item["suggestions"] = job.suggestions
+            return Response(dict(items=items, history=list(history), enabled=radar.enabled()))
         profile = getattr(request.user, "student_profile", None)
         pref = RadarPreference.objects.filter(student=request.user).first()
         saved = set(pref.saved.values_list("pk", flat=True)) if pref else set()

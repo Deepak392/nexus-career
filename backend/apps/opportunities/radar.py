@@ -49,14 +49,21 @@ def clean_link(url, source=False):
 
 
 def fetch():
+    return request_bytes(PATH, LIMIT)
+
+
+def request_bytes(path, limit):
     # Fixed origin, no redirects, no cookies or credentials.
     conn = HTTPSConnection(HOST, timeout=8)
     try:
-        conn.request("GET", PATH, headers={"User-Agent": "NexusCareer/1.0 RSS reader"})
+        conn.request("GET", path, headers={"User-Agent": "NexusCareer/1.0 RSS reader"})
         response = conn.getresponse()
         if response.status != 200:
-            raise ValueError("RSS unavailable")
-        return response.read(LIMIT + 1)
+            raise ValueError("Publisher unavailable")
+        body = response.read(limit + 1)
+        if len(body) > limit:
+            raise ValueError("Publisher response too large")
+        return body
     finally:
         conn.close()
 
@@ -80,14 +87,24 @@ def parse(data):
 
 
 def sync():
+    from . import radar_details
+
     if not enabled():
         raise ValueError("Live RSS imports are paused.")
     try:
         rows = list(parse(fetch()))
+        sources = dict(rows)
+        known = set(RadarListing.objects.filter(source__in=sources).values_list("source", flat=True))
+        pending = RadarListing.objects.filter(status="PENDING", suggestions={})
+        missing = [url for url in sources if url not in known]
+        missing.extend(pending.order_by("-pk").values_list("source", flat=True)[:20])
+        suggestions = radar_details.load(missing[:20])
         with transaction.atomic():
             count = sum(RadarListing.objects.get_or_create(
-                source=url, defaults={"title": title, "kind": "INTERNSHIP" if "intern" in title.lower() else "JOB"}
+                source=url, defaults={"title": title, "kind": "INTERNSHIP" if re.search(r"\bintern(ship)?\b", title, re.I) else "JOB"}
             )[1] for url, title in rows)
+            for url, details in suggestions.items():
+                pending.filter(source=url).update(suggestions=details)
             RadarSync.objects.create(success=True, imported=count)
         return count
     except Exception:

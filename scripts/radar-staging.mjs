@@ -20,8 +20,26 @@ try {
   const admin = await login('radar_ipc',1280);
   await admin.getByRole('button',{name:'Sync now'}).waitFor();
   const deadline = new Date(Date.now()+5*86400000).toISOString().slice(0,16);
-  for (const [key,value] of Object.entries({company:'Example',location:'Remote',deadline,
-    skills:'Python',url:'https://careers.example.org/apply',cgpa:'7'})) {
+  await admin.getByText('Suggested from the source').waitFor();
+  for (const [field, expected] of Object.entries({company:'Example',title:'Test Intern',location:'Remote',
+    url:'https://careers.example.org/apply',deadline:'',cgpa:''})) {
+    assert.equal(await admin.inputValue('input[name="'+field+'"]'), expected);
+  }
+  const verify = admin.locator('form input[type=checkbox]');
+  assert.equal(await verify.isChecked(),false);
+  await verify.check();
+  await admin.fill('input[name=title]', 'Reviewed intern');
+  assert.equal(await verify.isChecked(),false);
+  // Simulate a completed manual sync without requesting live RSS on this CI runner.
+  await admin.route('**/api/v1/radar/', route => route.request().method() === 'POST'
+    ? route.fulfill({json:{imported:0},headers:{'Access-Control-Allow-Origin':'http://localhost:5173'}})
+    : route.continue());
+  const refreshed = admin.waitForResponse(r=>r.url().endsWith('/api/v1/radar/') && r.request().method()==='GET');
+  await admin.getByRole('button',{name:'Sync now'}).click();
+  await refreshed;
+  assert.equal(await admin.inputValue('input[name=title]'),'Reviewed intern');
+  console.log('Draft fields populated, missing facts blank, verification reset on edit');
+  for (const [key,value] of Object.entries({deadline,skills:'Python',cgpa:'7'})) {
     await admin.fill('input[name="'+(key==='skills'?'required_skills':key)+'"]',value);
   }
   await admin.check('form input[type=checkbox]');

@@ -5,6 +5,22 @@ import { authenticatedRequest, getApiErrorMessage } from "../services/auth";
 import "./RadarPage.css";
 
 type Job = {
+  suggestions?: Partial<
+    Record<
+      | "title"
+      | "company"
+      | "location"
+      | "kind"
+      | "url"
+      | "deadline"
+      | "cgpa"
+      | "degree_programmes"
+      | "departments"
+      | "required_skills"
+      | "batch_warning",
+      string
+    >
+  > & { notes?: string[] };
   id: number;
   title: string;
   kind: string;
@@ -57,52 +73,116 @@ function review(event: FormEvent<HTMLFormElement>, job: Job, send: Send) {
   });
 }
 
+function localTime(value?: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
+}
+
 function Draft({ job, send }: { job: Job; send: Send }) {
+  const s = job.suggestions ?? {};
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [verified, setVerified] = useState("");
+  const version = JSON.stringify([s, edits]);
+  function field(name: string, suggestion = "") {
+    return {
+      name,
+      value: edits[name] ?? suggestion,
+      onChange: (
+        event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
+      ) => {
+        setVerified("");
+        setEdits({ ...edits, [name]: event.target.value });
+      },
+    };
+  }
   return (
     <form onSubmit={(e) => review(e, job, send)}>
+      {Object.keys(s).length > 0 && (
+        <div className="radar-source">
+          <strong>Suggested from the source</strong>
+          <p>
+            Check the details against the employer’s posting. Missing or
+            uncertain fields need your review.
+          </p>
+          {s.batch_warning && <strong role="alert">{s.batch_warning}</strong>}
+          {s.notes?.length && (
+            <ul>
+              {s.notes.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       <div className="radar-fields">
         <label>
           Role
-          <input required name="title" defaultValue={job.title} />
+          <input required {...field("title", s.title || job.title)} />
         </label>
         <label>
           Employer
-          <input required name="company" />
+          <input required {...field("company", job.company || s.company)} />
         </label>
         <label>
           Location or remote
-          <input required name="location" />
+          <input required {...field("location", job.location || s.location)} />
         </label>
         <label>
           Type
-          <select name="kind" defaultValue={job.kind}>
+          <select {...field("kind", s.kind || job.kind)}>
             <option value="JOB">Job</option>
             <option value="INTERNSHIP">Internship</option>
           </select>
         </label>
         <label>
           Employer registration URL
-          <input type="url" required name="url" />
+          <input
+            type="url"
+            required
+            {...field("url", job.apply_url || s.url)}
+          />
         </label>
         <label>
           Deadline in your time zone
-          <input type="datetime-local" required name="deadline" />
+          <input
+            type="datetime-local"
+            required
+            {...field("deadline", localTime(job.deadline || s.deadline))}
+          />
         </label>
         <label>
           Minimum CGPA
-          <input type="number" min="0" max="10" step="0.01" name="cgpa" />
+          <input
+            type="number"
+            min="0"
+            max="10"
+            step="0.01"
+            {...field("cgpa", s.cgpa)}
+          />
         </label>
         <label>
           Degree programmes
-          <input name="degree_programmes" placeholder="BTech, BSc" />
+          <input
+            {...field("degree_programmes", s.degree_programmes)}
+            placeholder="BTech, BSc"
+          />
         </label>
         <label>
           Departments
-          <input name="departments" placeholder="CSE, IT" />
+          <input
+            {...field("departments", s.departments)}
+            placeholder="CSE, IT"
+          />
         </label>
         <label>
           Required skills
-          <input name="required_skills" placeholder="Python, SQL" />
+          <input
+            {...field("required_skills", s.required_skills)}
+            placeholder="Python, SQL"
+          />
         </label>
       </div>
       <p>
@@ -110,8 +190,14 @@ function Draft({ job, send }: { job: Job; send: Send }) {
         employer has no such requirement.
       </p>
       <label>
-        <input type="checkbox" required /> I verified the employer link,
-        deadline and all requirements for 2027 graduates.
+        <input
+          type="checkbox"
+          required
+          checked={verified === version}
+          onChange={(e) => setVerified(e.target.checked ? version : "")}
+        />{" "}
+        I verified the employer link, deadline and all requirements for 2027
+        graduates.
       </label>
       <button className="student-primary-button">Approve and notify</button>
     </form>

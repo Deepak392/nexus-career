@@ -4,6 +4,7 @@ from django.db.migrations.executor import MigrationExecutor
 
 TARGETS = [
     ("opportunities", "0003_radarsync_radarlisting_radarpreference"),
+    ("opportunities", "0004_radarlisting_suggestions"),
     ("notifications", "0006_alter_notification_notification_type"),
 ]
 
