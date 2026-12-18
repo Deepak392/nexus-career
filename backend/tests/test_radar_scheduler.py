@@ -51,6 +51,9 @@ def test_scheduler_scope_and_deduplication(client, monkeypatch):
     assert client.post(path + "?action=report", [dict(target, state="active")], **headers).json() == {"updated": 1}
     job.refresh_from_db()
     assert job.status == "PENDING"
+    assert client.post(path + "?action=catchup").status_code == 403
+    assert client.post(path + "?action=catchup&after=-1", {}, **headers).status_code == 400
+    assert client.post(path + "?action=catchup", {}, **headers).json() == {"after": None, "created": 0}
     assert not Notification.objects.exists()
     monkeypatch.setenv("RADAR_LIVE_IMPORTS", "no")
     assert post().status_code == 409

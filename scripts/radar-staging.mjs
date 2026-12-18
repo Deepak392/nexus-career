@@ -70,6 +70,30 @@ try {
   await student.getByText('Open Opportunity Radar').click();
   await student.getByText('Unsave',{exact:true}).waitFor();
   console.log('Mobile student match, external destination, save, applied state and alert verified');
+
+  const late = await login('radar_late', 390);
+  await late.goto('http://localhost:5173/notifications');
+  await late.getByText('No notifications yet').waitFor();
+  async function setSkills(skills) {
+    await late.goto('http://localhost:5173/profile');
+    await late.getByText(/Your university has verified/).waitFor();
+    await late.getByRole('textbox', {name:/^Skills \(comma-separated\)/}).fill(skills);
+    await late.getByRole('button',{name:'Save profile'}).click();
+    await late.getByText('Your student profile has been saved.').waitFor();
+  }
+  await setSkills('SQL, Python');
+  await late.goto('http://localhost:5173/notifications');
+  await late.getByText('New off-campus match').waitFor();
+  await late.getByRole('button',{name:'Mark as read'}).click();
+  await late.getByText(/all caught up/).waitFor();
+  await setSkills('SQL');
+  await setSkills('SQL, Python');
+  await late.goto('http://localhost:5173/notifications');
+  await late.getByText(/all caught up/).waitFor();
+  assert.equal(await late.getByText('New off-campus match').count(), 1);
+  await late.getByRole('link',{name:'Open Opportunity Radar'}).click();
+  await late.getByRole('link',{name:/Register at/}).waitFor();
+  console.log('Late eligibility, read state, duplicate prevention and alert navigation verified');
 } finally {
   await browser.close();
 }

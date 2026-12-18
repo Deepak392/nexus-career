@@ -14,6 +14,10 @@ for name, role in [("radar_ipc", "IPC_ADMIN"), ("radar_student", "STUDENT")]:
                                     password=os.environ["RADAR_TEST_PASSWORD"], is_verified=True)
 StudentProfile.objects.create(user=user, graduation_year=2027, department="CSE", degree_programme="BTech",
                               academic_verified_at=timezone.now(), cgpa=8, skills=["Python"])
+late = User.objects.create_user(username="radar_late", email="radar_late@example.invalid", role="STUDENT",
+                                password=os.environ["RADAR_TEST_PASSWORD"], is_verified=True)
+StudentProfile.objects.create(user=late, student_id="LATE-2027", graduation_year=2027, department="CSE",
+                              degree_programme="BTech", academic_verified_at=timezone.now(), cgpa=8, skills=["SQL"])
 rss = b"""<rss><channel><item><title>Synthetic 2027 internship</title>
 <link>https://offcampusjobs4u.com/synthetic-stage/</link></item></channel></rss>"""
 details = b"""[{"link":"https://offcampusjobs4u.com/synthetic-stage/","content":{"rendered":

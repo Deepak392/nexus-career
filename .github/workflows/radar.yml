@@ -59,3 +59,11 @@ jobs:
               --data-binary "@$RUNNER_TEMP/results.json" -o "$RUNNER_TEMP/report.json"
             jq -e 'select((.updated | type) == "number")' "$RUNNER_TEMP/report.json"
           done
+          # Reconcile after link reports so withdrawn and closed jobs are excluded.
+          after=0
+          while true; do
+            request "$endpoint?action=catchup&after=$after" -o "$RUNNER_TEMP/matches.json"
+            jq -e '{created} | select((.created | type) == "number")' "$RUNNER_TEMP/matches.json"
+            if jq -e 'has("after") and .after == null' "$RUNNER_TEMP/matches.json" >/dev/null; then break; fi
+            after=$(jq -er --argjson prev "$after" '.after | select(type == "number" and . > $prev)' "$RUNNER_TEMP/matches.json")
+          done

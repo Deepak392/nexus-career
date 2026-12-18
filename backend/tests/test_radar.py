@@ -183,3 +183,74 @@ def test_published_pages_and_expiry(draft, monkeypatch):
     radar.active().update(deadline=timezone.now() - timedelta(seconds=1))
     assert checks.targets() == [second]
     assert radar.RadarListing.objects.get(pk=first["id"]).status == "ARCHIVED"
+
+
+@pytest.mark.parametrize("trigger", ["skills", "academic", "account", "alerts", "create"])
+def test_late_match_is_delivered_once(draft, trigger, django_capture_on_commit_callbacks):
+    path, data = draft
+    ipc = client("IPC_ADMIN")
+    student = client(verified=trigger != "account")
+    profile = StudentProfile.objects.get()
+    user = profile.user
+    if trigger == "skills":
+        profile.skills = []
+    elif trigger == "academic":
+        profile.academic_verified_at = None
+    elif trigger == "alerts":
+        radar.RadarPreference.objects.create(student=user, alerts=False)
+    profile.save()
+    if trigger == "create":
+        profile.delete()
+    data.update(deadline_type="UNDISCLOSED", deadline=None)
+    assert ipc.post(path, data, format="json").status_code == 200
+    radar.active().update(reviewed_at=timezone.now() - timedelta(days=7))
+    assert radar.catch_up(0)["created"] == 0
+    assert not Notification.objects.exists()
+    with django_capture_on_commit_callbacks(execute=True):
+        if trigger == "account":
+            user.is_verified = True
+            user.save(update_fields=["is_verified"])
+        elif trigger == "alerts":
+            assert student.post(BASE, {"action": "preferences", "alerts": True}, format="json").status_code == 200
+        else:
+            profile.skills = ["Python"]
+            profile.academic_verified_at = timezone.now()
+            profile.save()
+        assert not Notification.objects.exists()
+    notice = Notification.objects.get()
+    assert notice.recipient == user and "Deadline not disclosed" in notice.message
+    notice.read_at = timezone.now()
+    notice.save()
+    with django_capture_on_commit_callbacks(execute=True):
+        profile.skills = []
+        profile.save()
+        profile.skills = ["Python"]
+        profile.save()
+    assert radar.catch_up(0)["created"] == 0
+    assert Notification.objects.get().read_at == notice.read_at
+    assert not mail.outbox
+
+
+def test_reconciliation_filters_and_retries(draft):
+    path, data = draft
+    ipc = client("IPC_ADMIN")
+    for _ in range(4):
+        client(year=2026)
+    assert ipc.post(path, data, format="json").status_code == 200
+    job = radar.active().get()
+    profiles = list(StudentProfile.objects.order_by("pk"))
+    # Bulk updates bypass signals and must be recovered by the scheduler.
+    StudentProfile.objects.update(graduation_year=2027)
+    radar.RadarPreference.objects.create(student=profiles[1].user, alerts=False)
+    radar.RadarPreference.objects.create(student=profiles[2].user).applied.add(job)
+    User.objects.filter(pk=profiles[3].user_id).update(is_active=False)
+    assert radar.catch_up(0) == {"after": profiles[2].pk, "created": 1}
+    assert radar.catch_up(profiles[2].pk) == {"after": None, "created": 0}
+    assert radar.catch_up(0)["created"] == 0
+    assert Notification.objects.get().recipient_id == profiles[0].user_id
+    for status in ["CLOSED", "REJECTED", "REVIEW", "ARCHIVED", "PENDING"]:
+        radar.RadarListing.objects.filter(pk=job.pk).update(status=status)
+        assert not radar.active().exists()
+    radar.RadarListing.objects.filter(pk=job.pk).update(status="PUBLISHED", deadline=timezone.now())
+    assert not radar.active().exists()
+    assert radar.catch_up(0)["created"] == 0

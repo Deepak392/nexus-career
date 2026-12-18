@@ -45,13 +45,15 @@ def scheduled_import(request):
     if not radar.enabled():
         return JsonResponse({"detail": "Imports are paused."}, status=409)
     action = request.GET.get("action", "sync")
-    if action == "targets":
+    if action in ("targets", "catchup"):
         try:
             after = int(request.GET.get("after", "0"))
             if not 0 <= after < 2**63:
                 raise ValueError
         except ValueError:
             return JsonResponse({"detail": "Invalid cursor."}, status=400)
+        if action == "catchup":
+            return JsonResponse(radar.catch_up(after))
         return JsonResponse(radar_verification.targets(after), safe=False)
     if action == "report":
         try:
