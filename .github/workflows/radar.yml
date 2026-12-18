@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  id-token: write
 
 concurrency:
   group: radar-sync
@@ -13,32 +13,17 @@ concurrency:
 
 jobs:
   refresh:
-    if: github.ref == 'refs/heads/main' && vars.RADAR_SCHEDULE_ENABLED == 'yes' && github.event.repository.private == false
+    if: github.repository == 'Deepak392/nexus-career' && github.ref == 'refs/heads/main' && vars.RADAR_SCHEDULE_ENABLED == 'yes' && github.event.repository.private == false
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: backend
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
-      - run: pip install -r requirements.txt
-      - name: Refresh jobs and deliver alerts
-        env:
-          DATABASE_URL: ${{ secrets.RADAR_DATABASE_URL }}
-          FRONTEND_BASE_URL: ${{ vars.RADAR_SITE_URL }}
-          RADAR_LIVE_IMPORTS: ${{ vars.RADAR_LIVE_IMPORTS || 'yes' }}
-          EMAIL_BACKEND: django.core.mail.backends.smtp.EmailBackend
-          EMAIL_HOST: smtp-relay.brevo.com
-          EMAIL_PORT: '587'
-          EMAIL_USE_TLS: 'true'
-          EMAIL_HOST_USER: ${{ secrets.RADAR_SMTP_USER }}
-          EMAIL_HOST_PASSWORD: ${{ secrets.RADAR_SMTP_PASSWORD }}
-          DEFAULT_FROM_EMAIL: ${{ secrets.RADAR_FROM_EMAIL }}
+      - name: Import 2027 drafts using a short-lived GitHub identity
         run: |
-          test -n "$DATABASE_URL" && test -n "$FRONTEND_BASE_URL" || exit 1
-          test -n "$EMAIL_HOST_USER" && test -n "$EMAIL_HOST_PASSWORD" && test -n "$DEFAULT_FROM_EMAIL" || exit 1
-          export DJANGO_SECRET_KEY="$(openssl rand -hex 40)"
-          python manage.py radar_tick
+          set -euo pipefail
+          url=https://nexus-career-backend.vercel.app/api/v1/radar/scheduled/
+          token=$(curl -fsS --max-time 15 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=nexus-career-radar" | jq -er '.value')
+          echo "::add-mask::$token"
+          curl --fail-with-body --silent --show-error --max-time 55 --retry 2 --retry-delay 15 \
+            -H "Authorization: Bearer $token" -X POST "$url" -o "$RUNNER_TEMP/radar.json"
+          jq -e '{imported, pending} | select((.imported | type) == "number" and (.pending | type) == "number")' "$RUNNER_TEMP/radar.json"

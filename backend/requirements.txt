@@ -11,3 +11,4 @@ drf-spectacular==0.30.0
 djangorestframework-simplejwt==5.5.1
 gunicorn==27.0.1
 django-storages[s3]==1.14.6
+PyJWT[crypto]==2.15.1
